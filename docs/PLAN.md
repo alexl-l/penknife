@@ -16,6 +16,7 @@ All product ideas of 2026-11-22 are done or rejected.
 ## Later (ideas only)
 
 ## Done recently
+- 2026-12-03: 1.23 published (build 410), appcast pushed, Homebrew tap bumped 1.22 → 1.23 (sha256 checked against the downloaded asset). Notes by `copywriter`.
 - 2026-12-03: 1.23 (user: "hazlo todo, prueba, genera el release, y publica… mañana lo pruebo en mi otro mac"): MAC-81 ⌘/⇧-click on a step's text selects it; MAC-82 drag to the edge scrolls; MAC-83 ↑↓ wrap in ⌃⌥M; MAC-84 reorder macros; MAC-85 ⌘1–⌘9 in ⌃⌥M; MAC-86 Record Keys; SS-74 ⌃ = copy without editor. Designer approved (fixes applied), security review fixes applied (lock/sleep/10 min stop, secure input skipped), QA passed live. NOT tried by the user yet.
 - 2026-11-26: 1.22 published (build 407), Homebrew tap bumped 1.21 → 1.22. Notes by `copywriter`; README unchanged. User approved shipping ("perfecto, compila y publica").
 - 2026-11-26 (build 405, local, NOT published; goes in the next release): REC-35 end window shortcuts: ⌘S = Save as Video (Return kept), ⇧⌘S = Save as GIF (user's pick), tooltips "Save as Video (⌘S)", "Save as GIF (⇧⌘S)", "Copy (⌘C)". Designer APPROVED. QA passed live (⌘S mp4, ⇧⌘S GIF, Return, ⌘C, inert with the trim bar open, no extra button in the accessibility tree). Tests pass (342). Waiting for the user to try it.
