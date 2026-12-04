@@ -3,6 +3,12 @@
 Version = `MARKETING_VERSION` in the Xcode project. Build = number of git commits (set by
 `scripts/install.sh`). Each version gets a git tag `vX.Y`.
 
+## 1.24 — 2026-12-04
+
+The macro step list no longer jumps while you select steps.
+
+- **Steady list.** In the macro editor, clicking, ⌘-clicking or ⇧-clicking steps could make the list jump to another spot after you had dragged a step to its edge. It now stays where you left it, and dragging a step to the top or bottom edge still scrolls it, all the way to the end.
+
 ## 1.23 — 2026-12-03
 
 Record what you type as a macro, run macros with ⌘1–⌘9, and put them in the order you want.

@@ -597,7 +597,6 @@ private struct StepList: View {
     @State private var offset: CGFloat = 0
     /// Where the drag started, in the list's content (MAC-82).
     @State private var dragStartY: CGFloat = 0
-    @State private var scroll = ScrollPosition()
     /// Scroll geometry and the pointer while dragging, kept out of SwiftUI's state so scrolling
     /// doesn't redraw the list (MAC-82).
     @State private var box = DragScrollBox()
@@ -620,13 +619,10 @@ private struct StepList: View {
                 }
                 .coordinateSpace(.named(Self.space))
                 .padding(4)
-            }
-            .scrollPosition($scroll)
-            .background(PointerProbe(box: box))
-            .onScrollGeometryChange(for: DragScrollBox.Geometry.self) {
-                .init(offset: $0.contentOffset.y, height: $0.containerSize.height, content: $0.contentSize.height)
-            } action: { _, new in
-                box.geometry = new
+                // Inside the content: its enclosing NSScrollView is the list's own. The list is
+                // scrolled through it, so SwiftUI keeps no scroll position of its own to put back
+                // later (1.23 used `.scrollPosition`: the list jumped while selecting, user 2026-12-04).
+                .background(PointerProbe(box: box))
             }
             // New steps are selected on insert: bring the last one into view (MAC-77).
             .onChange(of: macro.steps.count) { old, new in
@@ -757,7 +753,7 @@ private struct StepList: View {
                 }
                 // The list's content moves under a still pointer while it scrolls by itself, so the
                 // pointer is kept in the visible part's terms (MAC-82).
-                box.pointer = livePointer() ?? (drag.location.y + 4 - box.geometry.offset)
+                box.pointer = livePointer() ?? 0
                 follow(drag.location.y)
                 updateAutoscroll()
             }
@@ -787,6 +783,7 @@ private struct StepList: View {
     /// (MAC-82, user 2026-12-03: "scroll al mover en el macro, al arrastrar"). The timer exists
     /// only while a dragged step is at an edge.
     private func updateAutoscroll() {
+        box.refresh()
         let speed = DragScrollBox.speed(pointer: box.pointer, height: box.geometry.height)
         box.speed = speed
         if speed == 0 {
@@ -805,29 +802,36 @@ private struct StepList: View {
 
     /// The mouse's y in the visible part of the list, measured by a view behind the list itself.
     private func livePointer() -> CGFloat? {
-        guard let probe = box.probe, let window = probe.window else { return nil }
-        return probe.convert(window.mouseLocationOutsideOfEventStream, from: nil).y
+        box.refresh()
+        guard let scrollView = box.probe?.enclosingScrollView, let window = scrollView.window else { return nil }
+        let point = scrollView.convert(window.mouseLocationOutsideOfEventStream, from: nil)
+        return scrollView.isFlipped ? point.y : scrollView.bounds.height - point.y
     }
 
     private func tick() {
-        let geometry = box.geometry
+        // The button is up but the gesture never ended (SwiftUI can cancel it without onEnded):
+        // the timer must not outlive the drag and scroll the list later.
+        guard NSEvent.pressedMouseButtons & 1 != 0 else {
+            autoscroll?.invalidate()
+            autoscroll = nil
+            dragging = nil
+            offset = 0
+            return
+        }
         // The real pointer, not the gesture's last location: that one goes stale while the
         // content moves under a still pointer, and the scroll stopped after a row (QA 2026-12-03).
         if let pointer = livePointer() {
             box.pointer = pointer
-            box.speed = DragScrollBox.speed(pointer: pointer, height: geometry.height)
+            box.speed = DragScrollBox.speed(pointer: pointer, height: box.geometry.height)
         }
         guard dragging != nil, box.speed != 0 else {
             autoscroll?.invalidate()
             autoscroll = nil
             return
         }
-        let bottom = max(0, geometry.content - geometry.height)
-        let y = min(max(geometry.offset + box.speed, 0), bottom)
-        guard y != geometry.offset else { return }
-        box.geometry.offset = y
-        scroll.scrollTo(y: y)
-        follow(box.pointer + y - 4)
+        // The probe has the padded content's frame; the drag's space is inside the 4 pt padding.
+        guard box.scroll(by: box.speed), let y = box.contentPointer() else { return }
+        follow(y - 4)
     }
 
     private func move(_ id: MacroStep.ID, by delta: Int) {
@@ -1370,8 +1374,38 @@ final class DragScrollBox {
     var geometry = Geometry()
     /// The pointer's y in the visible part of the list.
     var pointer: CGFloat = 0
-    /// A view behind the visible list, to read the mouse in its terms.
+    /// A view inside the list's content: its enclosing scroll view is the list's.
     weak var probe: NSView?
+
+    /// Reads the offset (from the top), visible height and content height from the scroll view.
+    func refresh() {
+        guard let scrollView = probe?.enclosingScrollView, let document = scrollView.documentView else { return }
+        let clip = scrollView.contentView
+        let height = clip.bounds.height
+        let content = document.frame.height
+        let origin = clip.bounds.origin.y
+        geometry = Geometry(offset: document.isFlipped ? origin : content - height - origin, height: height, content: content)
+    }
+
+    /// Scrolls the list by `delta` points (positive = down), within the limits AppKit allows
+    /// (insets included). False when it is already at that end.
+    func scroll(by delta: CGFloat) -> Bool {
+        guard let scrollView = probe?.enclosingScrollView, let document = scrollView.documentView else { return false }
+        let clip = scrollView.contentView
+        var bounds = clip.bounds
+        bounds.origin.y += document.isFlipped ? delta : -delta
+        let origin = clip.constrainBoundsRect(bounds).origin
+        guard abs(origin.y - clip.bounds.origin.y) > 0.01 else { return false }
+        clip.scroll(to: origin)
+        scrollView.reflectScrolledClipView(clip)
+        return true
+    }
+
+    /// The mouse's y in the list's content (the probe has the content's frame, flipped).
+    func contentPointer() -> CGFloat? {
+        guard let probe, let window = probe.window else { return nil }
+        return probe.convert(window.mouseLocationOutsideOfEventStream, from: nil).y
+    }
     /// Points per tick, negative = up.
     var speed: CGFloat = 0
 
@@ -1385,8 +1419,7 @@ final class DragScrollBox {
     }
 }
 
-/// Sits behind the step list with its size: the mouse converted into it is the pointer in the
-/// list's visible part (flipped: y from the top). Never takes a click.
+/// Sits behind the step list's content, to reach the list's NSScrollView. Never takes a click.
 private struct PointerProbe: NSViewRepresentable {
     let box: DragScrollBox
 
