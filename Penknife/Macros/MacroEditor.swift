@@ -88,6 +88,27 @@ final class MacroEditorWindow: NSWindow, NSWindowDelegate {
         makeFirstResponder(nil)
     }
 
+    /// Tab from the Shortcut recorder goes to the steps: AppKit's key loop went back to the name,
+    /// as the step list is SwiftUI's own focus stop, not a view in that loop (GN-32).
+    override func selectKeyView(following view: NSView) {
+        if view is KeyboardShortcuts.RecorderCocoa, let focusSteps = selection.focusSteps {
+            makeFirstResponder(nil)
+            focusSteps()
+            return
+        }
+        super.selectKeyView(following: view)
+    }
+
+    /// ⇧Tab from the Shortcut recorder goes to the name (it stayed on the recorder, GN-32).
+    override func selectKeyView(preceding view: NSView) {
+        if view is KeyboardShortcuts.RecorderCocoa, let focusName = selection.focusName {
+            makeFirstResponder(nil)
+            focusName()
+            return
+        }
+        super.selectKeyView(preceding: view)
+    }
+
     /// ⌘ or ⇧ (alone or together), never with ⌥ or ⌃: the flags that select steps (MAC-81).
     static func picks(_ flags: NSEvent.ModifierFlags) -> Bool {
         let flags = flags.intersection([.command, .shift, .option, .control])
@@ -114,6 +135,10 @@ final class EditorSelection {
     @ObservationIgnored var pasteSteps: (() -> Bool)?
     /// ↑ / ↓ (by −1 / 1), ⇧ adding (MAC-87), set by the step list while it's shown.
     @ObservationIgnored var arrowSteps: ((Int, Bool) -> Bool)?
+    /// Gives the keyboard to the step list (Tab after the Shortcut recorder, GN-32).
+    @ObservationIgnored var focusSteps: (() -> Void)?
+    /// Gives the keyboard to the name (⇧Tab before the Shortcut recorder, GN-32).
+    @ObservationIgnored var focusName: (() -> Void)?
 }
 
 struct MacroEditorView: View {
@@ -342,6 +367,7 @@ private struct MacroDetail: View {
                 KeyboardShortcuts.Recorder(String(localized: "Shortcut"), name: MacrosModule.shortcut(id)) { _ in
                     module.refreshShortcuts()
                 }
+                .shortcutAccessibilityLabel(String(localized: "Shortcut"))
                 .fixedSize()
                 Spacer()
                 Picker("Type as", selection: macro.typesText) {
@@ -351,6 +377,7 @@ private struct MacroDetail: View {
                 .pickerStyle(.segmented)
                 .fixedSize()
                 .help("Paste is faster. Keystrokes works in fields that block paste.")
+                .accessibilityLabel("Type as")
             }
             // Its own line under "Type as": in the same row it made the detail wider than the
             // window and cut it on the right (QA 2026-11-23, MAC-78).
@@ -373,6 +400,7 @@ private struct MacroDetail: View {
                 .pickerStyle(.segmented)
                 .labelsHidden()
                 .fixedSize()
+                .accessibilityLabel("Steps or data")
                 Spacer()
             }
 
@@ -421,6 +449,7 @@ private struct MacroDetail: View {
         .onChange(of: macro.wrappedValue.id) { selectedSteps = [] }
         .onAppear {
             editor.copySteps = { tab == 0 && copySelected() }
+            editor.focusName = { nameFocused = true }
             editor.pasteSteps = { tab == 0 && pasteCopied() }
         }
     }
@@ -607,6 +636,12 @@ private struct StepList: View {
     @State private var cursor: MacroStep.ID?
     /// The step the arrows reached, scrolled into view.
     @State private var reached: MacroStep.ID?
+    /// The list is one Tab stop with the system focus ring; the arrows work there (GN-32).
+    @FocusState private var listFocused: Bool
+    /// VoiceOver follows the step reached with the keyboard (GN-32).
+    @AccessibilityFocusState private var spokenStep: MacroStep.ID?
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiate
     @State private var dragging: MacroStep.ID?
     @State private var startIndex = 0
     @State private var offset: CGFloat = 0
@@ -644,13 +679,42 @@ private struct StepList: View {
                 guard new > old, let id = macro.steps.last(where: { selected.contains($0.id) })?.id else { return }
                 withAnimation(.easeInOut(duration: 0.2)) { proxy.scrollTo(id) }
             }
-            .onChange(of: reached) { if let reached { proxy.scrollTo(reached) } }
+            .onChange(of: reached) { if let reached { proxy.scrollTo(reached); spokenStep = reached } }
         }
-        .onAppear { editor.arrowSteps = { by, adding in arrow(by, adding: adding) } }
-        .onDisappear { editor.arrowSteps = nil }
+        .onAppear {
+            editor.arrowSteps = { by, adding in arrow(by, adding: adding) }
+            editor.focusSteps = { listFocused = true }
+        }
+        .onDisappear { editor.arrowSteps = nil; editor.focusSteps = nil }
+        // One Tab stop, as a native list: ↑↓ (⇧ adds), ⌥⌘↑↓ move the step, Esc selects nothing (GN-32).
+        // `.edit`: a Tab stop like a text field, also with Keyboard Navigation off (native lists are).
+        .focusable(interactions: .edit)
+        .focused($listFocused)
+        .onChange(of: listFocused) { _, focused in
+            if focused { spokenStep = cursor ?? macro.steps.first { selected.contains($0.id) }?.id ?? macro.steps.first?.id }
+        }
+        .onKeyPress(keys: [.upArrow, .downArrow], phases: [.down, .repeat]) { press in
+            let by = press.key == .downArrow ? 1 : -1
+            if press.modifiers.contains(.command), press.modifiers.contains(.option) {
+                guard let id = cursor ?? macro.steps.first(where: { selected.contains($0.id) })?.id else { return .ignored }
+                move(id, by: by)
+                reached = nil
+                reached = id
+                return .handled
+            }
+            guard press.modifiers.isSubset(of: [.shift, .function, .numericPad]) else { return .ignored }
+            return arrow(by, adding: press.modifiers.contains(.shift)) ? .handled : .ignored
+        }
+        .onKeyPress(.escape) {
+            guard !selected.isEmpty else { return .ignored }
+            selected = []
+            return .handled
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Steps")
         // A click on the empty part of the list selects nothing: new steps go at the end.
         .contentShape(Rectangle())
-        .onTapGesture { selected = [] }
+        .onTapGesture { selected = []; listFocused = true }
         .onChange(of: editing) { if let id = editing { selected = [id]; cursor = id } }
         .contextMenu {
             Button("Paste") { _ = paste() }.disabled(MacroStep.copied.isEmpty)
@@ -712,6 +776,12 @@ private struct StepList: View {
                 RoundedRectangle(cornerRadius: 6).fill(.background).shadow(color: .black.opacity(0.25), radius: 6, y: 2)
             } else if selected.contains(step.id) {
                 RoundedRectangle(cornerRadius: 6).fill(Color(nsColor: .unemphasizedSelectedContentBackgroundColor))
+                    .overlay {
+                        // Not by color alone (GN-32 (5)).
+                        if contrast == .increased || differentiate {
+                            RoundedRectangle(cornerRadius: 6).strokeBorder(Color(nsColor: .labelColor), lineWidth: 2)
+                        }
+                    }
             } else if !index.isMultiple(of: 2) {
                 RoundedRectangle(cornerRadius: 6).fill(Color.primary.opacity(0.035))
             }
@@ -741,6 +811,8 @@ private struct StepList: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel(step.kind.title)
         .accessibilityAddTraits(selected.contains(step.id) ? .isSelected : [])
+        .accessibilityValue(Text("\(index + 1) of \(macro.steps.count)"))
+        .accessibilityFocused($spokenStep, equals: step.id)
         .accessibilityAction(named: Text("Move up")) { move(step.id, by: -1) }
         .accessibilityAction(named: Text("Move down")) { move(step.id, by: 1) }
         .accessibilityAction(named: Text("Duplicate")) { duplicate(step.id) }
@@ -754,7 +826,7 @@ private struct StepList: View {
                                      adding: !NSEvent.modifierFlags.isDisjoint(with: [.command, .shift]))
         cursor = id
         // The keyboard comes to the steps (not the macro list on the left), so ↑↓ move here (MAC-87).
-        NSApp.keyWindow?.makeFirstResponder(nil)
+        listFocused = true
     }
 
     /// ↑↓ select the step above or below; with ⇧ it's added to the selection (MAC-87).
@@ -922,6 +994,7 @@ private struct StepEditor: View {
                     .focused(editing, equals: step.id)
                     .accessibilityLabel("Milliseconds")
                 Stepper("", value: $step.milliseconds, in: 0...60_000, step: 100).labelsHidden()
+                    .accessibilityLabel("Milliseconds")
                 Text("ms").foregroundStyle(.secondary)
             }
         case .waitForMe:
@@ -1005,6 +1078,7 @@ private struct FilePicker: View {
             .labelsHidden()
             .fixedSize()
             .help("Type Path works in Open dialogs (⌘⇧G). Web upload buttons don't take a pasted file.")
+            .accessibilityLabel("How to insert the file")
         }
     }
 
@@ -1359,6 +1433,7 @@ private struct CreateFromText: View {
             .pickerStyle(.segmented)
             .labelsHidden()
             .fixedSize()
+            .accessibilityLabel("Format")
             Text(pairs ? "Each line becomes: key, Tab, value, Return." : "Each line becomes a text, with Tab between them.")
                 .font(.callout)
                 .foregroundStyle(.secondary)

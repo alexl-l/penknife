@@ -14,6 +14,7 @@ struct ShortcutsPage: View {
         Form {
             Section {
                 KeyboardShortcuts.Recorder(String(localized: "Open the Penknife menu"), name: .openMenu)
+                    .shortcutAccessibilityLabel(String(localized: "Open the Penknife menu"))
                 ForEach(single, id: \.id) { module in
                     recorders(for: module)
                 }
@@ -37,10 +38,12 @@ struct ShortcutsPage: View {
         let off = !manager.isEnabled(module.id)
         ForEach(module.actions, id: \.shortcut) { action in
             KeyboardShortcuts.Recorder(action.title, name: action.shortcut)
+                .shortcutAccessibilityLabel(action.title)
                 .disabled(off)
         }
         if module.id == .screenshot {
             KeyboardShortcuts.Recorder(String(localized: "Draw While Recording"), name: .recordingDraw)
+                .shortcutAccessibilityLabel(String(localized: "Draw While Recording"))
                 .disabled(off)
         }
     }

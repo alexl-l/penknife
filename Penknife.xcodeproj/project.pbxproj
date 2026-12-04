@@ -144,7 +144,7 @@
 			mainGroup = A10000000000000000000001;
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
-				A10000000000000000000022 /* XCRemoteSwiftPackageReference "KeyboardShortcuts" */,
+				A10000000000000000000022 /* XCLocalSwiftPackageReference "Vendor/KeyboardShortcuts" */,
 				A10000000000000000000025 /* XCRemoteSwiftPackageReference "Sparkle" */,
 			);
 			preferredProjectObjectVersion = 77;
@@ -387,15 +387,14 @@
 		};
 /* End XCConfigurationList section */
 
-/* Begin XCRemoteSwiftPackageReference section */
-		A10000000000000000000022 /* XCRemoteSwiftPackageReference "KeyboardShortcuts" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/sindresorhus/KeyboardShortcuts";
-			requirement = {
-				kind = upToNextMajorVersion;
-				minimumVersion = 3.1.0;
-			};
+/* Begin XCLocalSwiftPackageReference section */
+		A10000000000000000000022 /* XCLocalSwiftPackageReference "Vendor/KeyboardShortcuts" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Vendor/KeyboardShortcuts;
 		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCRemoteSwiftPackageReference section */
 		A10000000000000000000025 /* XCRemoteSwiftPackageReference "Sparkle" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/sparkle-project/Sparkle";
@@ -409,7 +408,7 @@
 /* Begin XCSwiftPackageProductDependency section */
 		A10000000000000000000021 /* KeyboardShortcuts */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = A10000000000000000000022 /* XCRemoteSwiftPackageReference "KeyboardShortcuts" */;
+			package = A10000000000000000000022 /* XCLocalSwiftPackageReference "Vendor/KeyboardShortcuts" */;
 			productName = KeyboardShortcuts;
 		};
 		A10000000000000000000024 /* Sparkle */ = {

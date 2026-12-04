@@ -6856,6 +6856,36 @@
           }
         }
       }
+    },
+    "Steps or data": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pasos o datos"
+          }
+        }
+      }
+    },
+    "How to insert the file": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cómo insertar el archivo"
+          }
+        }
+      }
+    },
+    "Format": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Formato"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

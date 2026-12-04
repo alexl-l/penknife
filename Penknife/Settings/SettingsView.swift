@@ -246,9 +246,11 @@ private struct ModuleDetail: View {
                 Section(actions.count == 1 ? "Shortcut" : "Shortcuts") {
                     ForEach(actions, id: \.shortcut) { action in
                         KeyboardShortcuts.Recorder(action.title, name: action.shortcut)
+                            .shortcutAccessibilityLabel(action.title)
                     }
                     if id == .screenshot {
                         KeyboardShortcuts.Recorder(String(localized: "Draw While Recording"), name: .recordingDraw)
+                            .shortcutAccessibilityLabel(String(localized: "Draw While Recording"))
                     }
                 }
                 .disabled(!on)
@@ -688,6 +690,7 @@ private struct MeetingOptions: View {
                     Text(platform.name)
                     Spacer()
                     KeyboardShortcuts.Recorder(for: platform.shortcut)
+                        .shortcutAccessibilityLabel(platform.name)
                         .disabled(!on)
                         .opacity(on ? 1 : 0.4)
                     Toggle(platform.name, isOn: Binding(

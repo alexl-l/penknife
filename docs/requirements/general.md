@@ -105,6 +105,7 @@ Code abbreviations: AD = `App/AppDelegate.swift` (with `LaunchAtLogin`), UP = `A
   (4) VoiceOver: every control has a role and a label in the UI language, and lists say which item is selected and its position. A change made by the keyboard that VoiceOver can't see is announced.
   (5) Selection and state are never shown by color alone when Increase Contrast or Differentiate Without Color is on. Reduce Motion and Reduce Transparency are honored.
   (6) Text size: rows grow with larger text instead of clipping.
+  Done 2026-12-04: shortcut recorders no longer trap Tab and VoiceOver reads their names (DECISIONS "KeyboardShortcuts vendored"); panels CB-38 / MAC-89; editor MAC-90.
   PROCESS: no visible change ships without the `accessibility-reviewer` check plus a live keyboard pass (Tab through it, operate it with no mouse).
   Source: user 2026-12-04 · Verify: manual — live keyboard + AX-tree pass per surface (qa-tester), listed in PLAN.
 
