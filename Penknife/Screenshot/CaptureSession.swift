@@ -311,6 +311,18 @@ final class CaptureCanvas: NSView, NSTextViewDelegate {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
+    /// What VoiceOver finds on the canvas at any time, not only in the announcements (GN-32).
+    override func accessibilityValue() -> Any? {
+        guard let selection else { return String(localized: "Nothing selected") }
+        return String(localized: "Selected \(Int(selection.width * outputScale)) by \(Int(selection.height * outputScale)) pixels")
+    }
+
+    override func accessibilityHelp() -> String? {
+        selection == nil
+            ? String(localized: "Drag to select an area, Space to choose a window, Return for the whole screen, Esc to cancel.")
+            : String(localized: "Tools: V, L, R, O, P, H, T, B, E. Copy with Command C, save with Command S, Esc to cancel.")
+    }
+
     override var isFlipped: Bool { true }
     override var acceptsFirstResponder: Bool { true }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }

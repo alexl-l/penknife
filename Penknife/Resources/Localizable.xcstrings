@@ -6886,6 +6886,46 @@
           }
         }
       }
+    },
+    "Nothing selected": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nada seleccionado"
+          }
+        }
+      }
+    },
+    "Selected %lld by %lld pixels": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seleccionado: %1$lld por %2$lld píxeles"
+          }
+        }
+      }
+    },
+    "Drag to select an area, Space to choose a window, Return for the whole screen, Esc to cancel.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arrastra para elegir un área, Espacio para elegir una ventana, Retorno para toda la pantalla, Esc para cancelar."
+          }
+        }
+      }
+    },
+    "Tools: V, L, R, O, P, H, T, B, E. Copy with Command C, save with Command S, Esc to cancel.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Herramientas: V, L, R, O, P, H, T, B, E. Copia con Comando C, guarda con Comando S, Esc para cancelar."
+          }
+        }
+      }
     }
   },
   "version": "1.0"
