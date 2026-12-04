@@ -3,6 +3,18 @@
     <channel>
         <title>Penknife</title>
         <item>
+            <title>1.24</title>
+            <pubDate>Fri, 04 Dec 2026 00:36:20 -0500</pubDate>
+            <sparkle:version>413</sparkle:version>
+            <sparkle:shortVersionString>1.24</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+            <description><![CDATA[<ul>
+<li>**Steady list.** In the macro editor, clicking, ⌘-clicking or ⇧-clicking steps could make the list jump to another spot after you had dragged a step to its edge. It now stays where you left it, and dragging a step to the top or bottom edge still scrolls it, all the way to the end.</li>
+</ul>
+]]></description>
+            <enclosure url="https://github.com/alexl-l/penknife/releases/download/v1.24/Penknife-1.24.zip" length="8585209" type="application/octet-stream" sparkle:edSignature="1BvtymRYkEMBWKBfW+50/pbHabw1t0/VtiencMOafEQLE/77POHfqs5p+GIKA6jcwxhFAtyUEyTGr9yrxZieAA=="/>
+        </item>
+        <item>
             <title>1.23</title>
             <pubDate>Thu, 03 Dec 2026 23:49:18 -0500</pubDate>
             <sparkle:version>410</sparkle:version>
@@ -31,18 +43,6 @@
 </ul>
 ]]></description>
             <enclosure url="https://github.com/alexl-l/penknife/releases/download/v1.22/Penknife-1.22.zip" length="8461817" type="application/octet-stream" sparkle:edSignature="HMwlQxO5971gCXGtmqoGPmY5b0YL1R1KROo7h7T69rmxmfomlMaOPTB6Sv8OldBhdWcJyzbq7AeBgBjZtWVoBw=="/>
-        </item>
-        <item>
-            <title>1.21</title>
-            <pubDate>Thu, 26 Nov 2026 15:26:45 -0500</pubDate>
-            <sparkle:version>403</sparkle:version>
-            <sparkle:shortVersionString>1.21</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
-            <description><![CDATA[<ul>
-<li>**Mouse button.** While recording the screen, pressing Mouse in the recording toolbar (or its key Q) now gives the clicks back to your apps right away, whether a drawing tool is armed or not. Before, after picking a tool such as the rectangle, the first press only disarmed it and you stayed in drawing mode, so you had to press twice. Esc still steps back one level at a time: it ends text, deselects, disarms the tool, then returns to Mouse.</li>
-</ul>
-]]></description>
-            <enclosure url="https://github.com/alexl-l/penknife/releases/download/v1.21/Penknife-1.21.zip" length="8456815" type="application/octet-stream" sparkle:edSignature="u5oNqX087edz9USQPN7iuPz66HCMJonIbvLpL7gdpm+4zCvhgJQM55V6yWXMRIMHoGKjxfFQDI3lGiw4SJckCw=="/>
         </item>
     </channel>
 </rss>
