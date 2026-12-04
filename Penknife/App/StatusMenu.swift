@@ -23,8 +23,9 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     private var defaultsObserver: NSObjectProtocol?
     private var lastDotsOn: Bool?
     /// What the icon shows now (nil = no dot), to redraw only on a real change.
-    private var shown: (mic: Bool?, jiggler: Bool?, recording: String?, paused: Bool, macro: MacroRunner.State)?
+    private var shown: (mic: Bool?, jiggler: Bool?, recording: String?, paused: Bool, macro: MacroRunner.State, keys: Bool)?
     private let macroRunner = MacroRunner.shared
+    private let keyRecorder = MacroRecorder.shared
     /// While a macro runs (R-35, indicator A): a blue play symbol instead of the logo; a raised
     /// hand while it waits for the user.
     private static func macroGlyph(waiting: Bool) -> NSImage? {
@@ -83,6 +84,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
             _ = recording.time
             _ = recording.paused
             _ = macroRunner.state
+            _ = keyRecorder.isRecording
         } onChange: { [weak self] in
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
@@ -109,13 +111,19 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         let jigglerOn = dots.jiggler
         let time = recording.time
         let macro = macroRunner.state
+        let keys = keyRecorder.isRecording
         if let shown, shown.mic == micOpen, shown.jiggler == jigglerOn, shown.recording == time, shown.paused == recording.paused,
-           shown.macro == macro { return }
-        let wasRecording = shown?.recording != nil
-        shown = (micOpen, jigglerOn, time, recording.paused, macro)
+           shown.macro == macro, shown.keys == keys { return }
+        let wasRecording = shown?.recording != nil || shown?.keys == true
+        shown = (micOpen, jigglerOn, time, recording.paused, macro, keys)
 
         if let time, let recordGlyph {
             showRecording(time, glyph: recordGlyph, micOpen: micOpen, jigglerOn: jigglerOn)
+            return
+        }
+        // Recording keys for a macro (MAC-86): the same red symbol, without a time; a click stops.
+        if keys, let recordGlyph {
+            showRecording(nil, glyph: recordGlyph, micOpen: micOpen, jigglerOn: jigglerOn)
             return
         }
         if wasRecording {
@@ -160,18 +168,32 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     }
 
     /// The red record symbol and the time instead of the logo; the dots stay; a click stops.
-    private func showRecording(_ time: String, glyph: NSImage, micOpen: Bool?, jigglerOn: Bool?) {
+    /// `time` nil = recording keys for a macro (MAC-86): no time, a click stops that instead.
+    private func showRecording(_ time: String?, glyph: NSImage, micOpen: Bool?, jigglerOn: Bool?) {
         guard let button = item.button else { return }
         item.menu = nil
         button.target = self
-        button.action = #selector(stopRecording)
+        button.action = time == nil ? #selector(stopRecordingKeys) : #selector(stopRecording)
         item.length = NSStatusItem.variableLength
         button.image = micOpen == nil && jigglerOn == nil ? glyph : Self.icon(glyph: glyph, tinted: false, micOpen: micOpen, jigglerOn: jigglerOn)
+        guard let time else {
+            button.title = ""
+            button.imagePosition = .imageOnly
+            button.toolTip = String(localized: "Recording keys. Click to stop.")
+            button.setAccessibilityLabel(String(localized: "Recording keys for a macro. Click to stop."))
+            NSAccessibility.post(element: button, notification: .valueChanged)
+            return
+        }
+        button.toolTip = nil
         button.imagePosition = .imageLeading
         button.attributedTitle = NSAttributedString(string: " " + time, attributes: [
             .font: NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular),
         ])
         button.setAccessibilityLabel(Self.recordingLabel(time: time, paused: recording.paused))
+    }
+
+    @objc private func stopRecordingKeys() {
+        keyRecorder.stop()
     }
 
     /// What each dot shows (MB-04): nil = no dot (dots off, module off, or no input device:

@@ -503,6 +503,20 @@ final class MacroStore {
         save()
     }
 
+    /// Reorders the macros (MAC-84): one order for the editor's list, the ⌃⌥M list and ⌘1–⌘9.
+    func move(_ id: Macro.ID, to target: Int) {
+        guard let index = macros.firstIndex(where: { $0.id == id }) else { return }
+        let target = min(max(target, 0), macros.count - 1)
+        guard target != index else { return }
+        macros.move(fromOffsets: [index], toOffset: target > index ? target + 1 : target)
+        save()
+    }
+
+    func move(fromOffsets source: IndexSet, toOffset destination: Int) {
+        macros.move(fromOffsets: source, toOffset: destination)
+        save()
+    }
+
     @discardableResult
     func duplicate(_ id: Macro.ID) -> Macro.ID? {
         guard let index = macros.firstIndex(where: { $0.id == id }) else { return nil }

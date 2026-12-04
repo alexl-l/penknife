@@ -6,6 +6,9 @@ The ordered task list. Read this first after `/clear`. Every checkpoint updates 
 - Menu icons gone on macOS 27 (user asked 2026-11-23): not our change; macOS 27 hides menu item symbols by default (`NSMenuItem.preferredImageVisibility`, new in the 27 SDK). User chose "lo nativo de apple": no code change (the OS decides). `docs/screenshots/menu.png` retaken 2026-11-23 (1.16 menu, no icons, no personal data); committed locally, NOT pushed.
 
 ## Next, in order
+- "A veces es lento, se traba" (user, 2026-12-03): no hang reports or log errors found (performance-reviewer, see DECISIONS "Key recorder and slow report"). NEXT: ask the user when it happens (after copying a big image?) and `sample Penknife` during the stall; top suspect ClipboardReader.read on the main thread.
+- QA 2026-12-03, unclear: one run saw the macro delete alert with only Cancel visible (Delete there in the accessibility tree, clicking its place worked); another run saw a red Delete. Check on screen.
+- Found by QA 2026-12-03 (not fixed, check if old): in the ⌃⌥M list, after a delete alert with a search typed, the search field stopped taking keys until the panel was reopened.
 
 ## To choose
 All product ideas of 2026-11-22 are done or rejected.
@@ -13,6 +16,7 @@ All product ideas of 2026-11-22 are done or rejected.
 ## Later (ideas only)
 
 ## Done recently
+- 2026-12-03: 1.23 (user: "hazlo todo, prueba, genera el release, y publica… mañana lo pruebo en mi otro mac"): MAC-81 ⌘/⇧-click on a step's text selects it; MAC-82 drag to the edge scrolls; MAC-83 ↑↓ wrap in ⌃⌥M; MAC-84 reorder macros; MAC-85 ⌘1–⌘9 in ⌃⌥M; MAC-86 Record Keys; SS-74 ⌃ = copy without editor. Designer approved (fixes applied), security review fixes applied (lock/sleep/10 min stop, secure input skipped), QA passed live. NOT tried by the user yet.
 - 2026-11-26: 1.22 published (build 407), Homebrew tap bumped 1.21 → 1.22. Notes by `copywriter`; README unchanged. User approved shipping ("perfecto, compila y publica").
 - 2026-11-26 (build 405, local, NOT published; goes in the next release): REC-35 end window shortcuts: ⌘S = Save as Video (Return kept), ⇧⌘S = Save as GIF (user's pick), tooltips "Save as Video (⌘S)", "Save as GIF (⇧⌘S)", "Copy (⌘C)". Designer APPROVED. QA passed live (⌘S mp4, ⇧⌘S GIF, Return, ⌘C, inert with the trim bar open, no extra button in the accessibility tree). Tests pass (342). Waiting for the user to try it.
 - 2026-11-26: 1.21 published (build 403), Homebrew tap bumped 1.20 → 1.21. Build 401: REC-16 bug: the Mouse button (and Q) while recording goes back to Mouse in ONE press even with a tool armed (it disarmed the tool first). Tests pass (342). User confirmed it works (2026-11-26: "funciona").

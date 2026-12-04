@@ -26,11 +26,25 @@ final class MacroPanelModel {
     /// "All" split: "se ve raro").
     var rows: [Macro] { store.macros.filter(matches) }
 
+    /// ↑ on the first row goes to the last, ↓ on the last to the first (MAC-83, user 2026-12-03:
+    /// "mover hacia arriba en el límite superior, va al límite inferior"; only this list).
     func move(_ step: Int) {
         let rows = rows
         guard !rows.isEmpty else { return }
-        let index = rows.firstIndex { $0.id == selection } ?? -1
-        selection = rows[min(max(index + step, 0), rows.count - 1)].id
+        let index = rows.firstIndex { $0.id == selection }
+        selection = rows[Self.wrapped(index, step, count: rows.count)].id
+        lastKeyMove = .now
+    }
+
+    static func wrapped(_ index: Int?, _ step: Int, count: Int) -> Int {
+        guard let index else { return step > 0 ? 0 : count - 1 }
+        return ((index + step) % count + count) % count
+    }
+
+    /// ⌥⌘↑ / ⌥⌘↓ (MAC-84): only without a search, when every macro shows.
+    func moveSelected(_ step: Int) {
+        guard query.isEmpty, let id = selection, let index = store.macros.firstIndex(where: { $0.id == id }) else { return }
+        withAnimation(.snappy(duration: 0.2)) { store.move(id, to: index + step) }
         lastKeyMove = .now
     }
 
@@ -121,6 +135,8 @@ final class MacroPanel: NSPanel, NSWindowDelegate {
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
         let command = flags.contains(.command)
         switch Int(event.keyCode) {
+        case 125 where command && flags.contains(.option): model.moveSelected(1)
+        case 126 where command && flags.contains(.option): model.moveSelected(-1)
         case 125: model.move(1)
         case 126: model.move(-1)
         case 53: close()
@@ -136,7 +152,10 @@ final class MacroPanel: NSPanel, NSWindowDelegate {
             case "e": if let id = model.selection { module?.openEditor(id) }
             case "n": module?.openEditor(new: true)
             case "d": if let id = model.selection { duplicate(id) }
-            default: return false
+            default:
+                // ⌘1–⌘9 run that visible row, like the clipboard's (MAC-85).
+                guard let digit = Int(key), (1...9).contains(digit), digit <= model.rows.count else { return false }
+                module?.runFromPanel(model.rows[digit - 1].id)
             }
         }
         return true
@@ -194,6 +213,10 @@ struct MacroListView: View {
     let duplicate: (Macro.ID) -> Void
     let remove: (Macro.ID) -> Void
     @FocusState private var searchFocused: Bool
+    @State private var dragged: Macro.ID?
+    @State private var dragStart = 0
+    @State private var dragOffset: CGFloat = 0
+    private static let space = "macroPanelRows"
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiate
     private let selectedText = Color(nsColor: .alternateSelectedControlTextColor)
@@ -241,8 +264,18 @@ struct MacroListView: View {
         return ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
-                    ForEach(rows) { row($0) }
+                    ForEach(Array(rows.enumerated()), id: \.element.id) { index, macro in
+                        if model.query.isEmpty {
+                            row(macro, number: index)
+                                .offset(y: dragged == macro.id ? dragOffset : 0)
+                                .zIndex(dragged == macro.id ? 1 : 0)
+                                .simultaneousGesture(drag(macro.id))
+                        } else {
+                            row(macro, number: index)
+                        }
+                    }
                 }
+                .coordinateSpace(.named(Self.space))
                 .padding(.horizontal, 6)
                 .padding(.vertical, 6)
             }
@@ -250,7 +283,31 @@ struct MacroListView: View {
         }
     }
 
-    private func row(_ macro: Macro) -> some View {
+    /// Drag a row to reorder (MAC-84), as the clipboard's pins; only without a search.
+    private func drag(_ id: Macro.ID) -> some Gesture {
+        DragGesture(minimumDistance: 4, coordinateSpace: .named(Self.space))
+            .onChanged { drag in
+                let macros = model.store.macros
+                if dragged == nil {
+                    dragged = id
+                    dragStart = macros.firstIndex { $0.id == id } ?? 0
+                    model.selection = id
+                }
+                guard let current = macros.firstIndex(where: { $0.id == id }) else { return }
+                let steps = Int((drag.translation.height / PanelLayout.rowHeight).rounded())
+                let target = min(max(dragStart + steps, 0), macros.count - 1)
+                if target != current {
+                    withAnimation(.snappy(duration: 0.2)) { model.store.move(id, to: target) }
+                }
+                dragOffset = drag.translation.height - CGFloat(target - dragStart) * PanelLayout.rowHeight
+            }
+            .onEnded { _ in
+                withAnimation(.snappy(duration: 0.2)) { dragOffset = 0 }
+                dragged = nil
+            }
+    }
+
+    private func row(_ macro: Macro, number: Int) -> some View {
         let selected = model.selection == macro.id
         let shortcut = KeyboardShortcuts.getShortcut(for: MacrosModule.shortcut(macro))?.description
         return HStack(spacing: 8) {
@@ -276,6 +333,12 @@ struct MacroListView: View {
                     .font(.caption)
                     .foregroundStyle(selected ? selectedText.opacity(0.8) : Color(nsColor: .tertiaryLabelColor))
             }
+            if number < 9 {
+                Text("⌘\(number + 1)")
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(selected ? selectedText : .secondary)
+                    .accessibilityHidden(true)
+            }
         }
         .foregroundStyle(selected ? selectedText : .primary)
         .padding(.horizontal, 10)
@@ -291,7 +354,7 @@ struct MacroListView: View {
         .onHover { inside in
             if inside, Date.now.timeIntervalSince(model.lastKeyMove) > 0.4 { model.selection = macro.id }
         }
-        .onTapGesture { run(macro.id) }
+        .onTapGesture { if dragged == nil { run(macro.id) } }
         .contextMenu {
             Button("Run") { run(macro.id) }
             Button("Edit…") { edit(macro.id) }
@@ -305,7 +368,14 @@ struct MacroListView: View {
         .accessibilityAction { run(macro.id) }
         .accessibilityAction(named: Text("macros.edit")) { edit(macro.id) }
         .accessibilityAction(named: Text("Duplicate")) { duplicate(macro.id) }
+        .accessibilityAction(named: Text("Move Up")) { move(macro.id, -1) }
+        .accessibilityAction(named: Text("Move Down")) { move(macro.id, 1) }
         .accessibilityAction(named: Text("Delete")) { remove(macro.id) }
+    }
+
+    private func move(_ id: Macro.ID, _ step: Int) {
+        guard let index = model.store.macros.firstIndex(where: { $0.id == id }) else { return }
+        model.store.move(id, to: index + step)
     }
 
     private var footer: some View {

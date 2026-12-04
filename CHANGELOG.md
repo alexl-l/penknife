@@ -3,6 +3,18 @@
 Version = `MARKETING_VERSION` in the Xcode project. Build = number of git commits (set by
 `scripts/install.sh`). Each version gets a git tag `vX.Y`.
 
+## 1.23 — 2026-12-03
+
+Record what you type as a macro, run macros with ⌘1–⌘9, and put them in the order you want.
+
+- **Record Keys.** A new button in the macro editor. The editor steps aside, you type in any app, then click the red record icon in the menu bar or press ⌃⌥M to stop. What you typed becomes steps: text is one Type Text step, Tab, Return, arrows and shortcuts are Key steps, and pauses of 1 second or more are Wait steps. Delete right after typing removes that character. Keys typed in password fields are skipped. Recording stops by itself when the Mac locks or sleeps, or after 10 minutes.
+- **⌘1–⌘9 in the macro list.** In the list (⌃⌥M), ⌘1 to ⌘9 run that macro, as in Clipboard History. The numbers show on the rows.
+- **Reorder macros.** Drag them in the macro list or in the editor's sidebar, or press ⌥⌘↑ and ⌥⌘↓ in the list. In the sidebar, right-click gives Move Up and Move Down. The order is the same everywhere, so your most-used macro can be ⌘1.
+- **Wrap around in the list.** In the macro list, ↑ on the first macro jumps to the last, and ↓ on the last jumps to the first.
+- **Select steps by their text.** In the macro editor, ⌘-click or ⇧-click on a step's text now selects the step instead of starting to edit the text. Before, selecting several Type Text steps meant aiming at the small empty space.
+- **Drag to the edge.** In the macro editor, dragging a step to the top or bottom edge scrolls the list.
+- **Screenshot without the editor.** Hold ⌃ (Control) when you finish selecting an area, or when you click a window, and the screenshot is copied right away without opening the editor, like ⌃⇧⌘4 in macOS.
+
 ## 1.22 — 2026-11-26
 
 Save a recording from the keyboard, and see each shortcut when you hover.

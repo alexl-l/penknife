@@ -68,6 +68,8 @@ final class MacroEditorWindow: NSWindow, NSWindowDelegate {
     /// A click on anything that isn't a text field lets the field go (user, 2026-11-23: "los campos
     /// de texto o de tiempo no se les puede quitar el foco"): SwiftUI keeps the focus otherwise.
     override func sendEvent(_ event: NSEvent) {
+        // ⌘ or ⇧ held: a click on a step's text selects the step instead of editing it (MAC-81).
+        if event.type == .flagsChanged { selection.picking = Self.picks(event.modifierFlags) }
         let editing = event.type == .leftMouseDown ? (firstResponder as? NSText)?.delegate as? NSView : nil
         super.sendEvent(event)
         guard let editing, editing.window === self,
@@ -75,6 +77,14 @@ final class MacroEditorWindow: NSWindow, NSWindowDelegate {
               !editing.convert(editing.bounds, to: nil).contains(event.locationInWindow) else { return }
         makeFirstResponder(nil)
     }
+
+    /// ⌘ or ⇧ (alone or together), never with ⌥ or ⌃: the flags that select steps (MAC-81).
+    static func picks(_ flags: NSEvent.ModifierFlags) -> Bool {
+        let flags = flags.intersection([.command, .shift, .option, .control])
+        return !flags.isEmpty && flags.isSubset(of: [.command, .shift])
+    }
+
+    func windowDidResignKey(_ notification: Notification) { selection.picking = false }
 
     func windowWillClose(_ notification: Notification) {
         module?.store.saveNow()
@@ -87,6 +97,8 @@ final class MacroEditorWindow: NSWindow, NSWindowDelegate {
 @Observable
 final class EditorSelection {
     var id: Macro.ID?
+    /// ⌘ or ⇧ is held: a click anywhere on a step row selects it, never its fields (MAC-81).
+    var picking = false
     /// ⌘C / ⌘V on the steps (MAC-79), set by the shown macro; true when it handled the key.
     @ObservationIgnored var copySteps: (() -> Bool)?
     @ObservationIgnored var pasteSteps: (() -> Bool)?
@@ -99,18 +111,30 @@ struct MacroEditorView: View {
 
     var body: some View {
         NavigationSplitView {
-            List(store.macros, selection: $selection.id) { macro in
-                HStack(spacing: 6) {
-                    if let icon = macro.icon { PinIconView(icon: icon, size: 16).accessibilityHidden(true) }
-                    Text(macro.name.isEmpty ? String(localized: "Untitled") : macro.name)
-                        .lineLimit(1)
-                }
+            List(selection: $selection.id) {
+                ForEach(store.macros) { macro in
+                    HStack(spacing: 6) {
+                        if let icon = macro.icon { PinIconView(icon: icon, size: 16).accessibilityHidden(true) }
+                        Text(macro.name.isEmpty ? String(localized: "Untitled") : macro.name)
+                            .lineLimit(1)
+                    }
+                    .tag(macro.id)
                     .contextMenu {
                         Button("Duplicate") { duplicate(macro.id) }
                         Button("Export…") { export([macro.id]) }
                         Divider()
+                        Button("Move Up") { store.move(macro.id, to: index(macro.id) - 1) }
+                            .disabled(index(macro.id) == 0)
+                        Button("Move Down") { store.move(macro.id, to: index(macro.id) + 1) }
+                            .disabled(index(macro.id) == store.macros.count - 1)
+                        Divider()
                         Button("Delete…") { confirmDelete(macro.id) }
                     }
+                    .accessibilityAction(named: Text("Move Up")) { store.move(macro.id, to: index(macro.id) - 1) }
+                    .accessibilityAction(named: Text("Move Down")) { store.move(macro.id, to: index(macro.id) + 1) }
+                }
+                // Drag a macro to put the one you use most first (MAC-84, user 2026-12-03).
+                .onMove { store.move(fromOffsets: $0, toOffset: $1) }
             }
             .navigationSplitViewColumnWidth(min: 170, ideal: 200, max: 260)
             .safeAreaInset(edge: .bottom) { sidebarBar }
@@ -133,6 +157,8 @@ struct MacroEditorView: View {
         // mi macro"): edits are written 0.4 s after the last change (MAC-40).
         .navigationSubtitle(Text("Changes are saved automatically"))
     }
+
+    private func index(_ id: Macro.ID) -> Int { store.macros.firstIndex { $0.id == id } ?? 0 }
 
     private var sidebarBar: some View {
         HStack(spacing: 2) {
@@ -339,7 +365,7 @@ private struct MacroDetail: View {
             }
 
             if tab == 0 {
-                StepList(module: module, macro: macro, selected: $selectedSteps,
+                StepList(module: module, macro: macro, selected: $selectedSteps, picking: editor.picking,
                          copy: copySelected, paste: pasteCopied)
                 HStack {
                     Menu {
@@ -359,6 +385,9 @@ private struct MacroDetail: View {
                         Label("Add Step", systemImage: "plus.circle")
                     }
                     .fixedSize()
+                    // Type in any app and get the steps (MAC-86).
+                    Button { recordKeys() } label: { Label("Record Keys", systemImage: "record.circle") }
+                        .help("Type in any app; Penknife adds what you type as steps.")
                     Spacer()
                     Button("Create from Text…") { creating = true }
                 }
@@ -398,6 +427,23 @@ private struct MacroDetail: View {
         guard !MacroStep.copied.isEmpty else { return false }
         insert(MacroStep.copied.map(\.duplicate))
         return true
+    }
+
+    /// The editor steps aside so the app behind gets the keys; it comes back with the new steps
+    /// below the selected one (MAC-76), or says that nothing was typed (MAC-86).
+    private func recordKeys() {
+        let id = macro.wrappedValue.id
+        // Out of the way, and the app that was in front gets the keyboard back.
+        NSApp.keyWindow?.orderOut(nil)
+        NSApp.deactivate()
+        MacroRecorder.shared.start { steps in
+            MacroEditorWindow.show(module: module, select: id, new: false)
+            guard !steps.isEmpty else {
+                HUD.shared.show(String(localized: "No keys were recorded"), symbol: "record.circle", kind: .off, category: .macros)
+                return
+            }
+            insert(steps)
+        }
     }
 
     private func addStep(_ kind: MacroStep.Kind) {
@@ -539,6 +585,8 @@ private struct StepList: View {
     let module: MacrosModule
     @Binding var macro: Macro
     @Binding var selected: Set<MacroStep.ID>
+    /// ⌘ or ⇧ is held (MAC-81).
+    let picking: Bool
     let copy: () -> Bool
     let paste: () -> Bool
     /// Where a ⇧-click range starts: the last step clicked without ⇧.
@@ -547,6 +595,13 @@ private struct StepList: View {
     @State private var dragging: MacroStep.ID?
     @State private var startIndex = 0
     @State private var offset: CGFloat = 0
+    /// Where the drag started, in the list's content (MAC-82).
+    @State private var dragStartY: CGFloat = 0
+    @State private var scroll = ScrollPosition()
+    /// Scroll geometry and the pointer while dragging, kept out of SwiftUI's state so scrolling
+    /// doesn't redraw the list (MAC-82).
+    @State private var box = DragScrollBox()
+    @State private var autoscroll: Timer?
     private let rowHeight: CGFloat = 36
     private static let space = "macroSteps"
 
@@ -565,6 +620,13 @@ private struct StepList: View {
                 }
                 .coordinateSpace(.named(Self.space))
                 .padding(4)
+            }
+            .scrollPosition($scroll)
+            .background(PointerProbe(box: box))
+            .onScrollGeometryChange(for: DragScrollBox.Geometry.self) {
+                .init(offset: $0.contentOffset.y, height: $0.containerSize.height, content: $0.contentSize.height)
+            } action: { _, new in
+                box.geometry = new
             }
             // New steps are selected on insert: bring the last one into view (MAC-77).
             .onChange(of: macro.steps.count) { old, new in
@@ -605,6 +667,19 @@ private struct StepList: View {
                 .accessibilityHidden(true)
             StepEditor(module: module, step: binding, columns: macro.data.columns, editing: $editing)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                // ⌘/⇧-click on the text, the ms or a menu selects the step (MAC-81, user 2026-12-03:
+                // "si lo hago sobre el área de texto, se centra en el texto, y pierdo la selección").
+                .overlay {
+                    if picking {
+                        Color.clear
+                            .contentShape(Rectangle())
+                            .onTapGesture {
+                                NSApp.keyWindow?.makeFirstResponder(nil)
+                                click(step.id)
+                            }
+                            .accessibilityHidden(true)
+                    }
+                }
             Menu {
                 Button("Duplicate") { duplicate(step.id) }
                 Button("Delete") { delete(step.id) }
@@ -678,21 +753,81 @@ private struct StepList: View {
                 if dragging == nil {
                     dragging = id
                     startIndex = macro.steps.firstIndex { $0.id == id } ?? 0
+                    dragStartY = drag.startLocation.y
                 }
-                guard let current = macro.steps.firstIndex(where: { $0.id == id }) else { return }
-                let steps = Int((drag.translation.height / rowHeight).rounded())
-                let target = min(max(startIndex + steps, 0), macro.steps.count - 1)
-                if target != current {
-                    withAnimation(.snappy(duration: 0.2)) {
-                        macro.steps.move(fromOffsets: [current], toOffset: target > current ? target + 1 : target)
-                    }
-                }
-                offset = drag.translation.height - CGFloat(target - startIndex) * rowHeight
+                // The list's content moves under a still pointer while it scrolls by itself, so the
+                // pointer is kept in the visible part's terms (MAC-82).
+                box.pointer = livePointer() ?? (drag.location.y + 4 - box.geometry.offset)
+                follow(drag.location.y)
+                updateAutoscroll()
             }
             .onEnded { _ in
+                autoscroll?.invalidate()
+                autoscroll = nil
                 withAnimation(.snappy(duration: 0.2)) { offset = 0 }
                 dragging = nil
             }
+    }
+
+    /// Puts the dragged step where the pointer is (y in the list's content).
+    private func follow(_ y: CGFloat) {
+        guard let id = dragging, let current = macro.steps.firstIndex(where: { $0.id == id }) else { return }
+        let translation = y - dragStartY
+        let steps = Int((translation / rowHeight).rounded())
+        let target = min(max(startIndex + steps, 0), macro.steps.count - 1)
+        if target != current {
+            withAnimation(.snappy(duration: 0.2)) {
+                macro.steps.move(fromOffsets: [current], toOffset: target > current ? target + 1 : target)
+            }
+        }
+        offset = translation - CGFloat(target - startIndex) * rowHeight
+    }
+
+    /// Near the top or bottom edge (or past it) the list scrolls by itself, faster the further in
+    /// (MAC-82, user 2026-12-03: "scroll al mover en el macro, al arrastrar"). The timer exists
+    /// only while a dragged step is at an edge.
+    private func updateAutoscroll() {
+        let speed = DragScrollBox.speed(pointer: box.pointer, height: box.geometry.height)
+        box.speed = speed
+        if speed == 0 {
+            autoscroll?.invalidate()
+            autoscroll = nil
+        } else if autoscroll == nil {
+            // In the common modes: while the mouse is down the run loop is in event tracking
+            // mode, and a default-mode timer never fired (measured 2026-12-03: created, 0 ticks).
+            let timer = Timer(timeInterval: 1.0 / 60, repeats: true) { _ in
+                MainActor.assumeIsolated { tick() }
+            }
+            RunLoop.main.add(timer, forMode: .common)
+            autoscroll = timer
+        }
+    }
+
+    /// The mouse's y in the visible part of the list, measured by a view behind the list itself.
+    private func livePointer() -> CGFloat? {
+        guard let probe = box.probe, let window = probe.window else { return nil }
+        return probe.convert(window.mouseLocationOutsideOfEventStream, from: nil).y
+    }
+
+    private func tick() {
+        let geometry = box.geometry
+        // The real pointer, not the gesture's last location: that one goes stale while the
+        // content moves under a still pointer, and the scroll stopped after a row (QA 2026-12-03).
+        if let pointer = livePointer() {
+            box.pointer = pointer
+            box.speed = DragScrollBox.speed(pointer: pointer, height: geometry.height)
+        }
+        guard dragging != nil, box.speed != 0 else {
+            autoscroll?.invalidate()
+            autoscroll = nil
+            return
+        }
+        let bottom = max(0, geometry.content - geometry.height)
+        let y = min(max(geometry.offset + box.speed, 0), bottom)
+        guard y != geometry.offset else { return }
+        box.geometry.offset = y
+        scroll.scrollTo(y: y)
+        follow(box.pointer + y - 4)
     }
 
     private func move(_ id: MacroStep.ID, by delta: Int) {
@@ -1221,4 +1356,50 @@ private struct CreateFromText: View {
         .padding(20)
         .frame(width: 480)
     }
+}
+
+/// The step list's scroll geometry and the dragged pointer (MAC-82). A plain class: written on
+/// every scroll without redrawing the list.
+final class DragScrollBox {
+    struct Geometry: Equatable {
+        var offset: CGFloat = 0
+        var height: CGFloat = 0
+        var content: CGFloat = 0
+    }
+
+    var geometry = Geometry()
+    /// The pointer's y in the visible part of the list.
+    var pointer: CGFloat = 0
+    /// A view behind the visible list, to read the mouse in its terms.
+    weak var probe: NSView?
+    /// Points per tick, negative = up.
+    var speed: CGFloat = 0
+
+    /// 0 away from the edges; within 32 pt of an edge (or past it) up to 16 pt per tick (1/60 s).
+    static func speed(pointer: CGFloat, height: CGFloat, edge: CGFloat = 32) -> CGFloat {
+        guard height > 2 * edge else { return 0 }
+        let depth: CGFloat
+        if pointer < edge { depth = -(edge - pointer) } else if pointer > height - edge { depth = pointer - (height - edge) } else { return 0 }
+        let magnitude = min(max(abs(depth) / 2, 2), 16)
+        return depth < 0 ? -magnitude : magnitude
+    }
+}
+
+/// Sits behind the step list with its size: the mouse converted into it is the pointer in the
+/// list's visible part (flipped: y from the top). Never takes a click.
+private struct PointerProbe: NSViewRepresentable {
+    let box: DragScrollBox
+
+    final class Probe: NSView {
+        override var isFlipped: Bool { true }
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    }
+
+    func makeNSView(context: Context) -> Probe {
+        let view = Probe()
+        box.probe = view
+        return view
+    }
+
+    func updateNSView(_ view: Probe, context: Context) { box.probe = view }
 }

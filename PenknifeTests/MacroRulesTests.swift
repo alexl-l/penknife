@@ -322,6 +322,81 @@ struct MacroRulesTests {
         #expect(MacroStep.copy([ids[4], ids[0], ids[2]], from: steps).map(\.id) == [ids[0], ids[2], ids[4]])
     }
 
+    @Test("MAC-86 recorded keys become text, key and wait steps")
+    func recordedKeys() {
+        typealias K = MacroRecorder.Recorded
+        let keys: [K] = [
+            K(code: 4, flags: [], characters: "h", time: 0),
+            K(code: 34, flags: [], characters: "i", time: 0.1),
+            K(code: 6, flags: [], characters: "z", time: 0.2),
+            K(code: 51, flags: [], characters: "\u{7F}", time: 0.3),          // Delete takes the z back
+            K(code: 48, flags: [], characters: "\t", time: 0.4),              // Tab
+            K(code: 0, flags: [.shift], characters: "A", time: 0.5),
+            K(code: 0, flags: [.command], characters: "a", time: 2.04),       // ⌘A after 1.54 s
+            K(code: 33, flags: [], characters: "", time: 2.1),                // a dead key: nothing
+            K(code: 14, flags: [], characters: "é", time: 2.2),
+            K(code: 51, flags: [], characters: "\u{7F}", time: 2.3),
+            K(code: 51, flags: [], characters: "\u{7F}", time: 2.4),          // nothing typed left: a key
+            K(code: 36, flags: [], characters: "\r", time: 100),              // after 97.6 s: wait capped
+        ]
+        let steps = MacroRecorder.steps(from: keys)
+        #expect(steps.map(\.kind) == [.text, .key, .text, .wait, .key, .key, .wait, .key])
+        #expect(steps[0].text == "hi")
+        #expect(steps[1].key == .tab)
+        #expect(steps[2].text == "A")
+        #expect(steps[3].milliseconds == 1500)
+        #expect(steps[4].key == MacroKey(code: 0, modifiers: NSEvent.ModifierFlags.command.rawValue))
+        #expect(steps[5].key?.code == 51)
+        #expect(steps[6].milliseconds == 60_000)
+        #expect(steps[7].key == .returnKey)
+        #expect(MacroRecorder.steps(from: []).isEmpty)
+    }
+
+    @Test("MAC-83 arrows wrap in the ⌃⌥M list")
+    func arrowsWrap() {
+        #expect(MacroPanelModel.wrapped(0, -1, count: 4) == 3)
+        #expect(MacroPanelModel.wrapped(3, 1, count: 4) == 0)
+        #expect(MacroPanelModel.wrapped(1, 1, count: 4) == 2)
+        #expect(MacroPanelModel.wrapped(nil, 1, count: 4) == 0)
+        #expect(MacroPanelModel.wrapped(nil, -1, count: 4) == 3)
+        #expect(MacroPanelModel.wrapped(0, 1, count: 1) == 0)
+    }
+
+    @Test("MAC-84 macros can be reordered, clamped to the list")
+    func reorderMacros() {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let store = MacroStore(folder: folder)
+        let ids = ["A", "B", "C"].map { store.add(Macro(name: $0)) }
+        store.move(ids[2], to: 0)
+        #expect(store.macros.map(\.name) == ["C", "A", "B"])
+        store.move(ids[2], to: 99)
+        #expect(store.macros.map(\.name) == ["A", "B", "C"])
+        store.move(fromOffsets: [0], toOffset: 2)
+        #expect(store.macros.map(\.name) == ["B", "A", "C"])
+    }
+
+    @Test("MAC-82 dragging near an edge scrolls, faster the further in")
+    func dragScrollSpeed() {
+        #expect(DragScrollBox.speed(pointer: 200, height: 400) == 0)
+        #expect(DragScrollBox.speed(pointer: 30, height: 400) == -2)
+        #expect(DragScrollBox.speed(pointer: 0, height: 400) == -16)
+        #expect(DragScrollBox.speed(pointer: -50, height: 400) == -16)
+        #expect(DragScrollBox.speed(pointer: 390, height: 400) == 11)
+        #expect(DragScrollBox.speed(pointer: 500, height: 400) == 16)
+        #expect(DragScrollBox.speed(pointer: 10, height: 50) == 0)
+    }
+
+    @Test("MAC-81 ⌘ or ⇧ held selects steps, never with ⌥ or ⌃")
+    func picksSteps() {
+        #expect(MacroEditorWindow.picks(.command))
+        #expect(MacroEditorWindow.picks(.shift))
+        #expect(MacroEditorWindow.picks([.command, .shift, .capsLock]))
+        #expect(!MacroEditorWindow.picks([]))
+        #expect(!MacroEditorWindow.picks([.command, .option]))
+        #expect(!MacroEditorWindow.picks(.control))
+    }
+
     @Test("MAC-78 password fields are off unless allowed, also for macros saved before")
     func secureInputDefault() throws {
         #expect(!Macro(name: "A").allowsSecureInput)

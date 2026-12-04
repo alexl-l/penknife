@@ -36,6 +36,7 @@ final class MacrosModule: Module {
 
     func stop() {
         running = false
+        MacroRecorder.shared.stop(deliver: false)
         runner.stop(.failed)
         panel?.close()
         prompt?.close()
@@ -68,6 +69,7 @@ final class MacrosModule: Module {
     }
 
     private func listShortcut() {
+        if MacroRecorder.shared.stop() { return }
         if runner.continueIfWaiting() { return }
         guard !runner.isBusy else { return }
         showPanel()
@@ -99,7 +101,7 @@ final class MacrosModule: Module {
     // MARK: Running
 
     func run(_ id: Macro.ID) {
-        guard !runner.isBusy, prompt == nil, let macro = store.macro(id), !macro.steps.isEmpty else { return }
+        guard !runner.isBusy, !MacroRecorder.shared.isRecording, prompt == nil, let macro = store.macro(id), !macro.steps.isEmpty else { return }
         guard let row = macro.data.rowForRun() else {
             MacroRunner.announceStop(.rowsRanOut, name: macro.name)
             return

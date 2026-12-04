@@ -262,6 +262,8 @@ final class CaptureCanvas: NSView, NSTextViewDelegate {
     private var current: Annotation?
     private var drag: Drag = .none
     private var capturing = false
+    /// ⌃ was held when the selection was made: copy at once, without the editor (SS-74).
+    private var quickCopy = false
     /// Copy Text is reading the selection (R-36); a second press waits for it.
     private var readingText = false
     /// Record mode (R-29): the window to record.
@@ -552,6 +554,7 @@ final class CaptureCanvas: NSView, NSTextViewDelegate {
         guard let selection else {
             guard session?.focus(self) ?? false else { return }
             if windowMode {
+                quickCopy = !state.fromPin && Self.quickCopies(event.modifierFlags)
                 if let target = target(at: point) { select(target) }
                 return
             }
@@ -826,6 +829,7 @@ final class CaptureCanvas: NSView, NSTextViewDelegate {
         case .none: return
         case .selecting:
             if let selection, CaptureGeometry.keepsDrag(selection) {
+                quickCopy = !state.fromPin && Self.quickCopies(event.modifierFlags)
                 select(selection)
             } else {
                 selection = nil
@@ -926,7 +930,7 @@ final class CaptureCanvas: NSView, NSTextViewDelegate {
             self.selection = target.rect
             self.needsDisplay = true
             self.announceSelection()
-            self.showToolbar()
+            self.ready()
         }
     }
 
@@ -954,7 +958,7 @@ final class CaptureCanvas: NSView, NSTextViewDelegate {
             return
         }
         announceSelection()
-        guard base == nil, !capturing else { showToolbar(); return }
+        guard base == nil, !capturing else { ready(); return }
         capturing = true
         let screen = screen
         Task { [weak self] in
@@ -971,8 +975,19 @@ final class CaptureCanvas: NSView, NSTextViewDelegate {
             self.scale = CGFloat(image.width) / self.bounds.width
             self.window?.contentView?.layer?.contents = image
             self.window?.contentView?.layer?.contentsGravity = .resize
-            self.showToolbar()
+            self.ready()
         }
+    }
+
+    /// ⌃ held when the area or window is chosen (user, 2026-12-03: "si mantengo oprimido control,
+    /// quiero que salte la edición y automáticamente me quede copiado"), as macOS's ⌃⇧⌘4.
+    static func quickCopies(_ flags: NSEvent.ModifierFlags) -> Bool { flags.contains(.control) }
+
+    /// The selection is ready: the editor, or with ⌃ straight to the clipboard (SS-74).
+    private func ready() {
+        guard quickCopy else { showToolbar(); return }
+        quickCopy = false
+        copyImage()
     }
 
     /// What is under the selection, at full resolution: the window/desktop image or the screen.

@@ -1781,16 +1781,6 @@
         }
       }
     },
-    "Copy (⌘C)": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Copiar (⌘C)"
-          }
-        }
-      }
-    },
     "Copy also as a file": {
       "localizations": {
         "es": {
@@ -6773,6 +6763,86 @@
           "stringUnit": {
             "state": "translated",
             "value": "Hora de desactivación"
+          }
+        }
+      }
+    },
+    "Record Keys": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grabar teclado"
+          }
+        }
+      }
+    },
+    "Type in any app; Penknife adds what you type as steps.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribe en cualquier app; Penknife añade lo que escribes como pasos."
+          }
+        }
+      }
+    },
+    "Recording keys": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grabando teclado"
+          }
+        }
+      }
+    },
+    "Type in any app. Click the menu bar icon to stop.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribe en cualquier app. Haz clic en el icono de la barra de menús para terminar."
+          }
+        }
+      }
+    },
+    "No keys were recorded": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se grabó ninguna tecla"
+          }
+        }
+      }
+    },
+    "Recording keys. Click to stop.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grabando teclado. Haz clic para terminar."
+          }
+        }
+      }
+    },
+    "Recording keys for a macro. Click to stop.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grabando teclado para una macro. Haz clic para terminar."
+          }
+        }
+      }
+    },
+    "Type in any app. Press %@ to stop.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribe en cualquier app. Pulsa %@ para terminar."
           }
         }
       }
