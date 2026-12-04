@@ -589,8 +589,6 @@ private struct StepList: View {
     let picking: Bool
     let copy: () -> Bool
     let paste: () -> Bool
-    /// Where a ⇧-click range starts: the last step clicked without ⇧.
-    @State private var anchor: MacroStep.ID?
     @FocusState private var editing: MacroStep.ID?
     @State private var dragging: MacroStep.ID?
     @State private var startIndex = 0
@@ -627,14 +625,13 @@ private struct StepList: View {
             // New steps are selected on insert: bring the last one into view (MAC-77).
             .onChange(of: macro.steps.count) { old, new in
                 guard new > old, let id = macro.steps.last(where: { selected.contains($0.id) })?.id else { return }
-                anchor = id
                 withAnimation(.easeInOut(duration: 0.2)) { proxy.scrollTo(id) }
             }
         }
         // A click on the empty part of the list selects nothing: new steps go at the end.
         .contentShape(Rectangle())
-        .onTapGesture { selected = []; anchor = nil }
-        .onChange(of: editing) { if let id = editing { selected = [id]; anchor = id } }
+        .onTapGesture { selected = [] }
+        .onChange(of: editing) { if let id = editing { selected = [id] } }
         .contextMenu {
             Button("Paste") { _ = paste() }.disabled(MacroStep.copied.isEmpty)
         }
@@ -706,11 +703,11 @@ private struct StepList: View {
         .contextMenu {
             // On a selected row they act on the whole selection; elsewhere on that row (MAC-79).
             Button("Copy") {
-                if !selected.contains(step.id) { selected = [step.id]; anchor = step.id }
+                if !selected.contains(step.id) { selected = [step.id] }
                 _ = copy()
             }
             Button("Paste") {
-                if !selected.contains(step.id) { selected = [step.id]; anchor = step.id }
+                if !selected.contains(step.id) { selected = [step.id] }
                 _ = paste()
             }
             .disabled(MacroStep.copied.isEmpty)
@@ -729,18 +726,11 @@ private struct StepList: View {
         .accessibilityAction(named: Text("Delete")) { delete(step.id) }
     }
 
-    /// As in Finder (MAC-79): click selects one, ⌘-click adds or removes, ⇧-click a range.
+    /// Click selects one; ⌘-click or ⇧-click adds or removes just that one, never the steps in
+    /// between (MAC-79, user 2026-12-04: "podría seleccionar B y D con shift sin seleccionar C").
     private func click(_ id: MacroStep.ID) {
-        let flags = NSEvent.modifierFlags
-        if flags.contains(.command) {
-            if selected.contains(id) { selected.remove(id) } else { selected.insert(id) }
-            anchor = id
-        } else if flags.contains(.shift) {
-            selected = MacroStep.range(from: anchor, to: id, in: macro.steps)
-        } else {
-            selected = [id]
-            anchor = id
-        }
+        selected = MacroStep.clicked(id, selected: selected,
+                                     adding: !NSEvent.modifierFlags.isDisjoint(with: [.command, .shift]))
     }
 
     private func drag(_ id: MacroStep.ID) -> some Gesture {

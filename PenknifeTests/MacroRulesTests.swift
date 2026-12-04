@@ -312,13 +312,23 @@ struct MacroRulesTests {
         #expect(MacroStep.insertionIndex(after: [steps[3].id, steps[1].id], in: steps) == 4)
     }
 
-    @Test("MAC-79 ⇧-click range, copy keeps list order")
-    func selectRangeAndCopy() {
+    @Test("MAC-79 ⌘/⇧-click adds or removes one step, never a range; copy keeps list order")
+    func selectAndCopy() {
         let steps = (0..<5).map { _ in MacroStep(kind: .text) }
         let ids = steps.map(\.id)
-        #expect(MacroStep.range(from: ids[3], to: ids[1], in: steps) == Set(ids[1...3]))
-        #expect(MacroStep.range(from: ids[1], to: ids[3], in: steps) == Set(ids[1...3]))
-        #expect(MacroStep.range(from: nil, to: ids[2], in: steps) == [ids[2]])
+        // User's example: B then ⇧ D → B and D, not C.
+        var selected = MacroStep.clicked(ids[1], selected: [], adding: false)
+        selected = MacroStep.clicked(ids[3], selected: selected, adding: true)
+        #expect(selected == [ids[1], ids[3]])
+        // C, D, then ⇧ A, then ⇧ E → A, C, D, E (nothing dropped).
+        selected = MacroStep.clicked(ids[2], selected: selected, adding: false)
+        selected = MacroStep.clicked(ids[3], selected: selected, adding: true)
+        selected = MacroStep.clicked(ids[0], selected: selected, adding: true)
+        selected = MacroStep.clicked(ids[4], selected: selected, adding: true)
+        #expect(selected == [ids[0], ids[2], ids[3], ids[4]])
+        // Again on a selected one removes it; a plain click keeps only that one.
+        #expect(MacroStep.clicked(ids[3], selected: selected, adding: true) == [ids[0], ids[2], ids[4]])
+        #expect(MacroStep.clicked(ids[3], selected: selected, adding: false) == [ids[3]])
         #expect(MacroStep.copy([ids[4], ids[0], ids[2]], from: steps).map(\.id) == [ids[0], ids[2], ids[4]])
     }
 

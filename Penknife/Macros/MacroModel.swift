@@ -688,11 +688,11 @@ extension MacroStep {
         return index + 1
     }
 
-    /// ⇧-click (MAC-79): every step from `anchor` to `id`, either way; just `id` without an anchor.
-    static func range(from anchor: MacroStep.ID?, to id: MacroStep.ID, in steps: [MacroStep]) -> Set<MacroStep.ID> {
-        guard let end = steps.firstIndex(where: { $0.id == id }) else { return [] }
-        guard let anchor, let start = steps.firstIndex(where: { $0.id == anchor }) else { return [id] }
-        return Set(steps[min(start, end)...max(start, end)].map(\.id))
+    /// A click on a step (MAC-79): alone it selects just that step; with ⌘ or ⇧ (`adding`) it adds
+    /// or removes that step only, never a range.
+    static func clicked(_ id: MacroStep.ID, selected: Set<MacroStep.ID>, adding: Bool) -> Set<MacroStep.ID> {
+        guard adding else { return [id] }
+        return selected.contains(id) ? selected.subtracting([id]) : selected.union([id])
     }
 
     /// Steps copied in the editor (MAC-79): kept in Penknife, not on the system clipboard, so the
