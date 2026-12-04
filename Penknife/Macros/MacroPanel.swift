@@ -9,8 +9,12 @@ import SwiftUI
 final class MacroPanelModel {
     let store: MacroStore
     /// The app in front when the panel opened: macros used there come first.
-    var query = "" { didSet { selection = rows.first?.id } }
+    var query = "" { didSet { selection = rows.first?.id; chosen = false } }
     var selection: Macro.ID?
+    /// The user picked the highlighted row (arrows, ⌥⌘ moves, a drag), not just the first row
+    /// highlighted on open or after typing. Only then does ⌘⌫ ask to delete it (MAC-88, user
+    /// 2026-12-04: "es raro que salga el aviso de delete macro si no tengo ninguno seleccionado").
+    @ObservationIgnored var chosen = false
     @ObservationIgnored var lastKeyMove = Date.distantPast
 
     init(store: MacroStore) {
@@ -33,6 +37,7 @@ final class MacroPanelModel {
         guard !rows.isEmpty else { return }
         let index = rows.firstIndex { $0.id == selection }
         selection = rows[Self.wrapped(index, step, count: rows.count)].id
+        chosen = true
         lastKeyMove = .now
     }
 
@@ -45,6 +50,7 @@ final class MacroPanelModel {
     func moveSelected(_ step: Int) {
         guard query.isEmpty, let id = selection, let index = store.macros.firstIndex(where: { $0.id == id }) else { return }
         withAnimation(.snappy(duration: 0.2)) { store.move(id, to: index + step) }
+        chosen = true
         lastKeyMove = .now
     }
 
@@ -144,7 +150,8 @@ final class MacroPanel: NSPanel, NSWindowDelegate {
             guard let id = model.selection else { return true }
             module?.runFromPanel(id)
         case 51 where command:
-            guard let id = model.selection else { return true }
+            // Nothing picked: ⌘⌫ is the search field's (it clears what was typed) (MAC-88).
+            guard model.chosen, let id = model.selection else { return false }
             confirmRemove(id)
         default:
             guard command, let key = event.charactersIgnoringModifiers?.lowercased() else { return false }
@@ -292,6 +299,7 @@ struct MacroListView: View {
                     dragged = id
                     dragStart = macros.firstIndex { $0.id == id } ?? 0
                     model.selection = id
+                    model.chosen = true
                 }
                 guard let current = macros.firstIndex(where: { $0.id == id }) else { return }
                 let steps = Int((drag.translation.height / PanelLayout.rowHeight).rounded())

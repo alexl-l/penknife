@@ -391,6 +391,20 @@ struct MacroRulesTests {
         #expect(MacroPanelModel.wrapped(0, 1, count: 1) == 0)
     }
 
+    @Test("MAC-88 ⌘⌫ only for a row the user picked")
+    func pickedRow() {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let store = MacroStore(folder: folder)
+        _ = ["Alpha", "Beta"].map { store.add(Macro(name: $0)) }
+        let model = MacroPanelModel(store: store)
+        #expect(model.selection != nil && !model.chosen)   // highlighted on open, not picked
+        model.move(1)
+        #expect(model.chosen)
+        model.query = "Al"                                  // typing: highlighted again, not picked
+        #expect(!model.chosen)
+    }
+
     @Test("MAC-84 macros can be reordered, clamped to the list")
     func reorderMacros() {
         let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
