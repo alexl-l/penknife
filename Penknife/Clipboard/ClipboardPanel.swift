@@ -47,6 +47,8 @@ enum ClipboardKeys {
         case 126 where command && flags.contains(.option): return .movePin(-1)
         case 125: return .move(1)                                   // ↓
         case 126: return .move(-1)                                  // ↑
+        case 115: return .move(-100_000)                            // Home (GN-32)
+        case 119: return .move(100_000)                             // End
         case 53: return .close                                      // Esc
         case 36, 76: return .choose(paste: !flags.contains(.option), invertFormatting: flags.contains(.shift))
         case 51 where command && flags.contains(.shift): return .clear   // ⌘⇧⌫
@@ -75,11 +77,17 @@ final class ClipboardPanelModel {
             // popover opening): that must not move the selection to the first row.
             guard query != oldValue else { return }
             selectFirst()
+            chosen = false
             let count = rows.count
             announce(count == 0 ? String(localized: "No results") : String(localized: "\(count) results"))
         }
     }
     var selection: ClipItem.ID?
+    /// Tab moved the keyboard from the search field to the list (CB-38).
+    var listFocused = false
+    /// The user picked the highlighted row (arrows, Tab), not just the first row highlighted on
+    /// open or after typing: only then does ⌘⌫ delete it (CB-38, as MAC-88).
+    @ObservationIgnored var chosen = false
     /// Pinned rows shown before the pinned area scrolls, set when the panel opens (CB-36).
     var pinnedCap = 5
     /// The pinned item whose editor (icon, CB-33, or value, CB-34) is open; the panel stays open meanwhile.
@@ -133,6 +141,7 @@ final class ClipboardPanelModel {
         let index = rows.firstIndex { $0.id == selection } ?? -1
         let next = min(max(index + step, 0), rows.count - 1)
         selection = rows[next].id
+        chosen = true
         lastKeyMove = .now
         announce(Self.spoken(rows[next]))
     }
@@ -142,6 +151,10 @@ final class ClipboardPanelModel {
         guard let announcer else { return }
         NSAccessibility.post(element: announcer, notification: .announcementRequested,
                              userInfo: [.announcement: message, .priority: NSAccessibilityPriorityLevel.medium.rawValue])
+    }
+
+    var spokenSelection: String {
+        rows.first { $0.id == selection }.map(Self.spoken) ?? ""
     }
 
     static func spoken(_ item: ClipItem) -> String {
@@ -275,8 +288,32 @@ final class ClipboardPanel: NSPanel, NSWindowDelegate, NSPopoverDelegate {
     // MARK: Keyboard
 
     override func sendEvent(_ event: NSEvent) {
-        if event.type == .keyDown, attachedSheet == nil, model.editingIcon == nil, handle(event) { return }
+        if event.type == .keyDown, attachedSheet == nil, model.editingIcon == nil, focusKey(event) || handle(event) { return }
         super.sendEvent(event)
+    }
+
+    /// Tab / ⇧Tab: search ↔ list; typing in the list goes back to the search (PanelFocus).
+    private func focusKey(_ event: NSEvent) -> Bool {
+        guard let action = PanelFocus.action(keyCode: Int(event.keyCode), characters: event.characters,
+                                             flags: event.modifierFlags, listFocused: model.listFocused) else { return false }
+        switch action {
+        case .toggle:
+            guard model.listFocused || !model.rows.isEmpty else { return true }
+            model.listFocused.toggle()
+            if model.listFocused {
+                model.chosen = true
+                makeFirstResponder(nil)
+            } else {
+                focusSearchField()
+            }
+            model.announce(model.listFocused ? model.spokenSelection : String(localized: "Search"))
+        case .type, .backspace:
+            // The key itself goes on to the search field, caret at the end.
+            model.listFocused = false
+            focusSearchField()
+            return false
+        }
+        return true
     }
 
     private func handle(_ event: NSEvent) -> Bool {
@@ -289,7 +326,9 @@ final class ClipboardPanel: NSPanel, NSWindowDelegate, NSPopoverDelegate {
             if let id = model.selection { module?.use(id, paste: paste, invertFormatting: invert) }
         case .clear: confirmClear()
         case .delete:
-            if let id = model.selection { remove(id) }
+            // Nothing picked: ⌘⌫ is the search field's (CB-38).
+            guard model.listFocused || model.chosen, let id = model.selection else { return false }
+            remove(id)
         case .togglePin:
             // With nothing selected, ⌘P goes on to the search field.
             guard let id = model.selection else { return false }
@@ -524,6 +563,8 @@ struct ClipboardView: View {
     let clear: () -> Void
     let showEditor: (ClipItem.ID, CGRect) -> Void
     @FocusState private var searchFocused: Bool
+    /// VoiceOver goes to the highlighted row while the list has the keyboard (GN-32).
+    @AccessibilityFocusState private var spokenRow: ClipItem.ID?
     /// Dragging a pinned row to reorder it (R-35); only without a search, when all pins show.
     @State private var draggedPin: ClipItem.ID?
     @State private var dragStart = 0
@@ -564,6 +605,13 @@ struct ClipboardView: View {
         .onAppear { searchFocused = true }
         // Typing searches again once a pin's editor closes: its fields took the focus (QA 2026-11-23).
         .onChange(of: model.editingIcon) { _, editing in if editing == nil { searchFocused = true } }
+        // Tab moves the keyboard to the list and back (CB-38).
+        .onChange(of: model.listFocused) { _, list in
+            searchFocused = !list
+            spokenRow = list ? model.selection : nil
+        }
+        .onChange(of: model.selection) { _, id in if model.listFocused { spokenRow = id } }
+        .onChange(of: searchFocused) { _, focused in if focused { model.listFocused = false } }
     }
 
     /// "Pinned" stays at the top and never scrolls away; only "History" scrolls. Past the chosen
@@ -693,6 +741,7 @@ struct ClipboardView: View {
                 RoundedRectangle(cornerRadius: 6).strokeBorder(Color(nsColor: .labelColor), lineWidth: 2)
             }
         }
+        .modifier(ListFocusRing(shown: selected && model.listFocused))
         .contentShape(Rectangle())
         .onHover { inside in
             if inside, Date.now.timeIntervalSince(model.lastKeyMove) > 0.4 { model.selection = item.id }
@@ -711,7 +760,9 @@ struct ClipboardView: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(ClipboardPanelModel.spoken(item))
+        .accessibilityValue(Text("\(number + 1) of \(model.rows.count)"))
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+        .accessibilityFocused($spokenRow, equals: item.id)
         .accessibilityAction { use(item.id, true) }
         .accessibilityAction(named: Text(item.pinned ? "Unpin" : "Pin")) { togglePin(item.id) }
         .accessibilityAction(named: Text("Copy")) { use(item.id, false) }

@@ -98,6 +98,15 @@ Code abbreviations: AD = `App/AppDelegate.swift` (with `LaunchAtLogin`), UP = `A
   Source: R-42 · Code: SettingsFile.import, SettingsTransfer.stage, applyPending, apply, restart; AppDelegate · Verify: **auto** — tests "GN-29 GN-30", "GN-30 a staged import"; manual — export, change a setting, import: it comes back after the restart.
 - **GN-31** Safety: at most 256 MB; only the keys and the two file names above are read (others are dropped, so a file can't write elsewhere); a data file that doesn't parse refuses the whole import; the stores still set aside anything they can't read (B-18).
   Source: R-42 · Code: SettingsTransfer.decode · Verify: **auto** — test "GN-31".
+- **GN-32** Accessibility, for EVERY surface (menu, Settings, panels, editor, capture, recording, pins, HUDs, Touch Bar) (user, 2026-12-04: "no es accesible … no usa los principios básicos de accesibilidad"; the user works from the keyboard):
+  (1) Everything can be done from the keyboard alone, with no mouse-only action (drag, hover, right-click) without a key or menu equivalent.
+  (2) Tab / ⇧Tab go through every control in visual order. A list is one Tab stop and its items are reached with the arrows. The focus is always visible (system focus ring), and Esc goes back or closes.
+  (3) Search + list panels (clipboard, ⌃⌥M): Tab moves from the search field into the list and back. In the list: ↑↓ move, Return acts, ⌘⌫ deletes the chosen item, and typing goes back to the search.
+  (4) VoiceOver: every control has a role and a label in the UI language, and lists say which item is selected and its position. A change made by the keyboard that VoiceOver can't see is announced.
+  (5) Selection and state are never shown by color alone when Increase Contrast or Differentiate Without Color is on. Reduce Motion and Reduce Transparency are honored.
+  (6) Text size: rows grow with larger text instead of clipping.
+  PROCESS: no visible change ships without the `accessibility-reviewer` check plus a live keyboard pass (Tab through it, operate it with no mouse).
+  Source: user 2026-12-04 · Verify: manual — live keyboard + AX-tree pass per surface (qa-tester), listed in PLAN.
 
 ## 2. Open questions and known bugs
 

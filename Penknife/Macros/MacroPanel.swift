@@ -9,12 +9,48 @@ import SwiftUI
 final class MacroPanelModel {
     let store: MacroStore
     /// The app in front when the panel opened: macros used there come first.
-    var query = "" { didSet { selection = rows.first?.id; chosen = false } }
+    var query = "" {
+        didSet {
+            selection = rows.first?.id
+            chosen = false
+            let count = rows.count
+            announce(count == 0 ? String(localized: "No results") : String(localized: "\(count) results"))
+        }
+    }
     var selection: Macro.ID?
     /// The user picked the highlighted row (arrows, ⌥⌘ moves, a drag), not just the first row
     /// highlighted on open or after typing. Only then does ⌘⌫ ask to delete it (MAC-88, user
     /// 2026-12-04: "es raro que salga el aviso de delete macro si no tengo ninguno seleccionado").
     @ObservationIgnored var chosen = false
+    /// Tab moved the keyboard from the search field to the list (MAC-89).
+    var listFocused = false
+    /// Where VoiceOver announcements are posted (the panel).
+    @ObservationIgnored weak var announcer: NSWindow?
+
+    func announce(_ message: String) {
+        guard let announcer else { return }
+        NSAccessibility.post(element: announcer, notification: .announcementRequested,
+                             userInfo: [.announcement: message, .priority: NSAccessibilityPriorityLevel.medium.rawValue])
+    }
+
+    var spokenSelection: String {
+        rows.first { $0.id == selection }.map(Self.spoken) ?? ""
+    }
+
+    /// What VoiceOver says for a row: "Login, 4 steps, row 1 of 2".
+    static func spoken(_ macro: Macro) -> String {
+        let name = macro.name.isEmpty ? String(localized: "Untitled") : macro.name
+        return "\(name), \(detail(macro).replacingOccurrences(of: " · ", with: ", "))"
+    }
+
+    /// Home / End: the first or the last row (GN-32).
+    func jump(toEnd: Bool) {
+        guard let id = toEnd ? rows.last?.id : rows.first?.id else { return }
+        selection = id
+        chosen = true
+        lastKeyMove = .now
+        announce(spokenSelection)
+    }
     @ObservationIgnored var lastKeyMove = Date.distantPast
 
     init(store: MacroStore) {
@@ -39,6 +75,7 @@ final class MacroPanelModel {
         selection = rows[Self.wrapped(index, step, count: rows.count)].id
         chosen = true
         lastKeyMove = .now
+        announce(spokenSelection)
     }
 
     static func wrapped(_ index: Int?, _ step: Int, count: Int) -> Int {
@@ -83,6 +120,7 @@ final class MacroPanel: NSPanel, NSWindowDelegate {
         hidesOnDeactivate = false
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient, .ignoresCycle]
         delegate = self
+        model.announcer = self
         setAccessibilityLabel(String(localized: "Macros"))
         let view = MacroListView(model: model,
                                  run: { [weak self] id in self?.module?.runFromPanel(id) },
@@ -133,8 +171,32 @@ final class MacroPanel: NSPanel, NSWindowDelegate {
     }
 
     override func sendEvent(_ event: NSEvent) {
-        if event.type == .keyDown, attachedSheet == nil, handle(event) { return }
+        if event.type == .keyDown, attachedSheet == nil, focusKey(event) || handle(event) { return }
         super.sendEvent(event)
+    }
+
+    /// Tab / ⇧Tab: search ↔ list; typing in the list goes back to the search (PanelFocus).
+    private func focusKey(_ event: NSEvent) -> Bool {
+        guard let action = PanelFocus.action(keyCode: Int(event.keyCode), characters: event.characters,
+                                             flags: event.modifierFlags, listFocused: model.listFocused) else { return false }
+        switch action {
+        case .toggle:
+            guard model.listFocused || !model.rows.isEmpty else { return true }
+            model.listFocused.toggle()
+            if model.listFocused {
+                model.chosen = true
+                makeFirstResponder(nil)
+            } else {
+                focusSearchField()
+            }
+            model.announce(model.listFocused ? model.spokenSelection : String(localized: "Search"))
+        case .type, .backspace:
+            // The key itself goes on to the search field, caret at the end.
+            model.listFocused = false
+            focusSearchField()
+            return false
+        }
+        return true
     }
 
     private func handle(_ event: NSEvent) -> Bool {
@@ -145,13 +207,15 @@ final class MacroPanel: NSPanel, NSWindowDelegate {
         case 126 where command && flags.contains(.option): model.moveSelected(-1)
         case 125: model.move(1)
         case 126: model.move(-1)
+        case 115: model.jump(toEnd: false)   // Home
+        case 119: model.jump(toEnd: true)    // End
         case 53: close()
         case 36, 76:
             guard let id = model.selection else { return true }
             module?.runFromPanel(id)
         case 51 where command:
             // Nothing picked: ⌘⌫ is the search field's (it clears what was typed) (MAC-88).
-            guard model.chosen, let id = model.selection else { return false }
+            guard model.listFocused || model.chosen, let id = model.selection else { return false }
             confirmRemove(id)
         default:
             guard command, let key = event.charactersIgnoringModifiers?.lowercased() else { return false }
@@ -220,6 +284,8 @@ struct MacroListView: View {
     let duplicate: (Macro.ID) -> Void
     let remove: (Macro.ID) -> Void
     @FocusState private var searchFocused: Bool
+    /// VoiceOver goes to the highlighted row while the list has the keyboard (GN-32).
+    @AccessibilityFocusState private var spokenRow: Macro.ID?
     @State private var dragged: Macro.ID?
     @State private var dragStart = 0
     @State private var dragOffset: CGFloat = 0
@@ -252,6 +318,13 @@ struct MacroListView: View {
             footer
         }
         .onAppear { searchFocused = true }
+        // Tab moves the keyboard to the list and back (MAC-89).
+        .onChange(of: model.listFocused) { _, list in
+            searchFocused = !list
+            spokenRow = list ? model.selection : nil
+        }
+        .onChange(of: model.selection) { _, id in if model.listFocused { spokenRow = id } }
+        .onChange(of: searchFocused) { _, focused in if focused { model.listFocused = false } }
     }
 
     private var empty: some View {
@@ -270,21 +343,22 @@ struct MacroListView: View {
         let rows = model.rows
         return ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 0) {
+                // Not lazy: a LazyVStack kept the rows drawn before a search as they were (no
+                // highlight, old ⌘N; measured 2026-12-04). A few dozen macros cost nothing.
+                VStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(rows.enumerated()), id: \.element.id) { index, macro in
-                        if model.query.isEmpty {
-                            row(macro, number: index)
-                                .offset(y: dragged == macro.id ? dragOffset : 0)
-                                .zIndex(dragged == macro.id ? 1 : 0)
-                                .simultaneousGesture(drag(macro.id))
-                        } else {
-                            row(macro, number: index)
-                        }
+                        // One view either way: the drag (MAC-84) only works without a search.
+                        row(macro, number: index)
+                            .offset(y: dragged == macro.id ? dragOffset : 0)
+                            .zIndex(dragged == macro.id ? 1 : 0)
+                            .simultaneousGesture(drag(macro.id), including: model.query.isEmpty ? .all : .subviews)
                     }
                 }
                 .coordinateSpace(.named(Self.space))
                 .padding(.horizontal, 6)
                 .padding(.vertical, 6)
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel("Macros")
             }
             .onChange(of: model.selection) { _, id in if let id { proxy.scrollTo(id) } }
         }
@@ -357,6 +431,7 @@ struct MacroListView: View {
                 RoundedRectangle(cornerRadius: 6).strokeBorder(Color(nsColor: .labelColor), lineWidth: 2)
             }
         }
+        .modifier(ListFocusRing(shown: selected && model.listFocused))
         .contentShape(Rectangle())
         .id(macro.id)
         .onHover { inside in
@@ -371,8 +446,10 @@ struct MacroListView: View {
             Button("Delete…") { remove(macro.id) }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(macro.name), \(MacroPanelModel.detail(macro))")
+        .accessibilityLabel(MacroPanelModel.spoken(macro))
+        .accessibilityValue(Text("\(number + 1) of \(model.rows.count)"))
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+        .accessibilityFocused($spokenRow, equals: macro.id)
         .accessibilityAction { run(macro.id) }
         .accessibilityAction(named: Text("macros.edit")) { edit(macro.id) }
         .accessibilityAction(named: Text("Duplicate")) { duplicate(macro.id) }

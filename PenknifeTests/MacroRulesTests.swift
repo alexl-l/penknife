@@ -405,6 +405,20 @@ struct MacroRulesTests {
         #expect(!model.chosen)
     }
 
+    @Test("GN-32 Tab between search and list; typing in the list goes back to the search")
+    func panelFocus() {
+        #expect(PanelFocus.action(keyCode: 48, characters: "\t", flags: [], listFocused: false) == .toggle)
+        #expect(PanelFocus.action(keyCode: 48, characters: "\t", flags: .shift, listFocused: true) == .toggle)
+        #expect(PanelFocus.action(keyCode: 48, characters: "\t", flags: .control, listFocused: false) == nil)
+        #expect(PanelFocus.action(keyCode: 0, characters: "a", flags: [], listFocused: true) == .type("a"))
+        #expect(PanelFocus.action(keyCode: 0, characters: "a", flags: [], listFocused: false) == nil)
+        #expect(PanelFocus.action(keyCode: 51, characters: "\u{7f}", flags: [], listFocused: true) == .backspace)
+        #expect(PanelFocus.action(keyCode: 51, characters: "\u{7f}", flags: .command, listFocused: true) == nil)
+        #expect(PanelFocus.action(keyCode: 36, characters: "\r", flags: [], listFocused: true) == nil)
+        #expect(PanelFocus.action(keyCode: 125, characters: "\u{F701}", flags: [], listFocused: true) == nil)
+        #expect(PanelFocus.action(keyCode: 0, characters: "a", flags: .command, listFocused: true) == nil)
+    }
+
     @Test("MAC-84 macros can be reordered, clamped to the list")
     func reorderMacros() {
         let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
