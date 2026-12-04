@@ -332,6 +332,25 @@ struct MacroRulesTests {
         #expect(MacroStep.copy([ids[4], ids[0], ids[2]], from: steps).map(\.id) == [ids[0], ids[2], ids[4]])
     }
 
+    @Test("MAC-87 arrows move through the steps, ⇧ adds")
+    func arrows() {
+        let steps = (0..<4).map { _ in MacroStep(kind: .text) }
+        let ids = steps.map(\.id)
+        // Nothing selected: ↓ first, ↑ last.
+        #expect(MacroStep.arrow(1, adding: false, cursor: nil, selected: [], in: steps)! == (ids[0], [ids[0]]))
+        #expect(MacroStep.arrow(-1, adding: false, cursor: nil, selected: [], in: steps)! == (ids[3], [ids[3]]))
+        // From the cursor; stops at the ends (no wrap in the editor).
+        #expect(MacroStep.arrow(1, adding: false, cursor: ids[1], selected: [ids[1]], in: steps)! == (ids[2], [ids[2]]))
+        #expect(MacroStep.arrow(1, adding: false, cursor: ids[3], selected: [ids[3]], in: steps)! == (ids[3], [ids[3]]))
+        #expect(MacroStep.arrow(-1, adding: false, cursor: ids[0], selected: [ids[0]], in: steps)! == (ids[0], [ids[0]]))
+        // ⇧ adds, keeping what was selected (also steps apart).
+        #expect(MacroStep.arrow(1, adding: true, cursor: ids[1], selected: [ids[3], ids[1]], in: steps)!
+                == (ids[2], [ids[1], ids[2], ids[3]]))
+        // No cursor: below the lowest selected.
+        #expect(MacroStep.arrow(1, adding: false, cursor: nil, selected: [ids[0], ids[1]], in: steps)! == (ids[2], [ids[2]]))
+        #expect(MacroStep.arrow(1, adding: false, cursor: nil, selected: [], in: []) == nil)
+    }
+
     @Test("MAC-86 recorded keys become text, key and wait steps")
     func recordedKeys() {
         typealias K = MacroRecorder.Recorded

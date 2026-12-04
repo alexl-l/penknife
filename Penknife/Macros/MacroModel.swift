@@ -695,6 +695,19 @@ extension MacroStep {
         return selected.contains(id) ? selected.subtracting([id]) : selected.union([id])
     }
 
+    /// ↑ / ↓ in the step list (MAC-87): the step above or below `cursor` (or, without one, below the
+    /// lowest selected / above the highest; the first or last when nothing is selected), stopping at
+    /// the ends. `adding` (⇧) keeps the selection and adds it; otherwise it's the only one selected.
+    static func arrow(_ by: Int, adding: Bool, cursor: MacroStep.ID?, selected: Set<MacroStep.ID>,
+                      in steps: [MacroStep]) -> (cursor: MacroStep.ID, selected: Set<MacroStep.ID>)? {
+        guard !steps.isEmpty else { return nil }
+        let from = cursor.flatMap { id in steps.firstIndex { $0.id == id } }
+            ?? (by > 0 ? steps.lastIndex { selected.contains($0.id) } : steps.firstIndex { selected.contains($0.id) })
+        let target = from.map { min(max($0 + by, 0), steps.count - 1) } ?? (by > 0 ? 0 : steps.count - 1)
+        let id = steps[target].id
+        return (id, adding ? selected.union([id]) : [id])
+    }
+
     /// Steps copied in the editor (MAC-79): kept in Penknife, not on the system clipboard, so the
     /// clipboard history and what the user copied stay untouched. Gone when Penknife quits.
     @MainActor static var copied: [MacroStep] = []

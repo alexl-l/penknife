@@ -29,6 +29,9 @@ final class MacroEditorWindow: NSWindow, NSWindowDelegate {
         // always the user's request.
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
+        // An existing macro opens with no field focused (AppKit focused the name), so ↑↓ go to
+        // its steps at once (MAC-87). A new one keeps the name focused, to name it.
+        if !new { DispatchQueue.main.async { window.makeFirstResponder(nil) } }
     }
 
     private init(module: MacrosModule) {
@@ -70,6 +73,13 @@ final class MacroEditorWindow: NSWindow, NSWindowDelegate {
     override func sendEvent(_ event: NSEvent) {
         // ⌘ or ⇧ held: a click on a step's text selects the step instead of editing it (MAC-81).
         if event.type == .flagsChanged { selection.picking = Self.picks(event.modifierFlags) }
+        // ↑↓ / ⇧↑⇧↓ move through the steps when nothing else has the keyboard (MAC-87): not while a
+        // field is edited, not when the macro list on the left has it.
+        if event.type == .keyDown, [125, 126].contains(event.keyCode), firstResponder === self,
+           event.modifierFlags.intersection([.command, .option, .control, .shift]).isSubset(of: [.shift]),
+           selection.arrowSteps?(event.keyCode == 125 ? 1 : -1, event.modifierFlags.contains(.shift)) == true {
+            return
+        }
         let editing = event.type == .leftMouseDown ? (firstResponder as? NSText)?.delegate as? NSView : nil
         super.sendEvent(event)
         guard let editing, editing.window === self,
@@ -102,6 +112,8 @@ final class EditorSelection {
     /// ⌘C / ⌘V on the steps (MAC-79), set by the shown macro; true when it handled the key.
     @ObservationIgnored var copySteps: (() -> Bool)?
     @ObservationIgnored var pasteSteps: (() -> Bool)?
+    /// ↑ / ↓ (by −1 / 1), ⇧ adding (MAC-87), set by the step list while it's shown.
+    @ObservationIgnored var arrowSteps: ((Int, Bool) -> Bool)?
 }
 
 struct MacroEditorView: View {
@@ -365,7 +377,7 @@ private struct MacroDetail: View {
             }
 
             if tab == 0 {
-                StepList(module: module, macro: macro, selected: $selectedSteps, picking: editor.picking,
+                StepList(module: module, macro: macro, selected: $selectedSteps, editor: editor, picking: editor.picking,
                          copy: copySelected, paste: pasteCopied)
                 HStack {
                     Menu {
@@ -585,11 +597,16 @@ private struct StepList: View {
     let module: MacrosModule
     @Binding var macro: Macro
     @Binding var selected: Set<MacroStep.ID>
+    let editor: EditorSelection
     /// ⌘ or ⇧ is held (MAC-81).
     let picking: Bool
     let copy: () -> Bool
     let paste: () -> Bool
     @FocusState private var editing: MacroStep.ID?
+    /// Where ↑↓ go from: the last step clicked or reached with the arrows (MAC-87).
+    @State private var cursor: MacroStep.ID?
+    /// The step the arrows reached, scrolled into view.
+    @State private var reached: MacroStep.ID?
     @State private var dragging: MacroStep.ID?
     @State private var startIndex = 0
     @State private var offset: CGFloat = 0
@@ -627,11 +644,14 @@ private struct StepList: View {
                 guard new > old, let id = macro.steps.last(where: { selected.contains($0.id) })?.id else { return }
                 withAnimation(.easeInOut(duration: 0.2)) { proxy.scrollTo(id) }
             }
+            .onChange(of: reached) { if let reached { proxy.scrollTo(reached) } }
         }
+        .onAppear { editor.arrowSteps = { by, adding in arrow(by, adding: adding) } }
+        .onDisappear { editor.arrowSteps = nil }
         // A click on the empty part of the list selects nothing: new steps go at the end.
         .contentShape(Rectangle())
         .onTapGesture { selected = [] }
-        .onChange(of: editing) { if let id = editing { selected = [id] } }
+        .onChange(of: editing) { if let id = editing { selected = [id]; cursor = id } }
         .contextMenu {
             Button("Paste") { _ = paste() }.disabled(MacroStep.copied.isEmpty)
         }
@@ -720,6 +740,7 @@ private struct StepList: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(step.kind.title)
+        .accessibilityAddTraits(selected.contains(step.id) ? .isSelected : [])
         .accessibilityAction(named: Text("Move up")) { move(step.id, by: -1) }
         .accessibilityAction(named: Text("Move down")) { move(step.id, by: 1) }
         .accessibilityAction(named: Text("Duplicate")) { duplicate(step.id) }
@@ -731,6 +752,20 @@ private struct StepList: View {
     private func click(_ id: MacroStep.ID) {
         selected = MacroStep.clicked(id, selected: selected,
                                      adding: !NSEvent.modifierFlags.isDisjoint(with: [.command, .shift]))
+        cursor = id
+        // The keyboard comes to the steps (not the macro list on the left), so ↑↓ move here (MAC-87).
+        NSApp.keyWindow?.makeFirstResponder(nil)
+    }
+
+    /// ↑↓ select the step above or below; with ⇧ it's added to the selection (MAC-87).
+    private func arrow(_ by: Int, adding: Bool) -> Bool {
+        guard let moved = MacroStep.arrow(by, adding: adding, cursor: cursor, selected: selected, in: macro.steps) else {
+            return false
+        }
+        selected = moved.selected
+        cursor = moved.cursor
+        reached = moved.cursor
+        return true
     }
 
     private func drag(_ id: MacroStep.ID) -> some Gesture {
