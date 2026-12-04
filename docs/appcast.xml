@@ -3,6 +3,24 @@
     <channel>
         <title>Penknife</title>
         <item>
+            <title>1.23</title>
+            <pubDate>Thu, 03 Dec 2026 23:49:18 -0500</pubDate>
+            <sparkle:version>410</sparkle:version>
+            <sparkle:shortVersionString>1.23</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+            <description><![CDATA[<ul>
+<li>**Record Keys.** A new button in the macro editor. The editor steps aside, you type in any app, then click the red record icon in the menu bar or press ⌃⌥M to stop. What you typed becomes steps: text is one Type Text step, Tab, Return, arrows and shortcuts are Key steps, and pauses of 1 second or more are Wait steps. Delete right after typing removes that character. Keys typed in password fields are skipped. Recording stops by itself when the Mac locks or sleeps, or after 10 minutes.</li>
+<li>**⌘1–⌘9 in the macro list.** In the list (⌃⌥M), ⌘1 to ⌘9 run that macro, as in Clipboard History. The numbers show on the rows.</li>
+<li>**Reorder macros.** Drag them in the macro list or in the editor's sidebar, or press ⌥⌘↑ and ⌥⌘↓ in the list. In the sidebar, right-click gives Move Up and Move Down. The order is the same everywhere, so your most-used macro can be ⌘1.</li>
+<li>**Wrap around in the list.** In the macro list, ↑ on the first macro jumps to the last, and ↓ on the last jumps to the first.</li>
+<li>**Select steps by their text.** In the macro editor, ⌘-click or ⇧-click on a step's text now selects the step instead of starting to edit the text. Before, selecting several Type Text steps meant aiming at the small empty space.</li>
+<li>**Drag to the edge.** In the macro editor, dragging a step to the top or bottom edge scrolls the list.</li>
+<li>**Screenshot without the editor.** Hold ⌃ (Control) when you finish selecting an area, or when you click a window, and the screenshot is copied right away without opening the editor, like ⌃⇧⌘4 in macOS.</li>
+</ul>
+]]></description>
+            <enclosure url="https://github.com/alexl-l/penknife/releases/download/v1.23/Penknife-1.23.zip" length="8598331" type="application/octet-stream" sparkle:edSignature="XfcU6Oibu+Q6y+UznatOscdJITpMgTa1ma0wIfxy2yiBRX08pOIjuYJgbYyTQIL2bdjty+Le00XMQjkqTI8PAA=="/>
+        </item>
+        <item>
             <title>1.22</title>
             <pubDate>Thu, 26 Nov 2026 16:53:58 -0500</pubDate>
             <sparkle:version>407</sparkle:version>
@@ -25,19 +43,6 @@
 </ul>
 ]]></description>
             <enclosure url="https://github.com/alexl-l/penknife/releases/download/v1.21/Penknife-1.21.zip" length="8456815" type="application/octet-stream" sparkle:edSignature="u5oNqX087edz9USQPN7iuPz66HCMJonIbvLpL7gdpm+4zCvhgJQM55V6yWXMRIMHoGKjxfFQDI3lGiw4SJckCw=="/>
-        </item>
-        <item>
-            <title>1.20</title>
-            <pubDate>Mon, 23 Nov 2026 12:58:42 -0500</pubDate>
-            <sparkle:version>399</sparkle:version>
-            <sparkle:shortVersionString>1.20</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
-            <description><![CDATA[<ul>
-<li>**Turn off at.** A new row in Settings › Mouse Jiggler, with a time and a switch. It is off by default and the time is 6:00 PM. Every day at that time the jiggler turns itself off and shows "Mouse Jiggler off — Scheduled time". If you turn it on after that time, it stays on until the same time the next day. If the Mac is asleep then, it turns off when the Mac wakes. No network and no background polling.</li>
-<li>**Return step.** The Add Step menu has a Return item that adds a Key step with ↩ already set. Before, you added a Key step and then recorded Return.</li>
-</ul>
-]]></description>
-            <enclosure url="https://github.com/alexl-l/penknife/releases/download/v1.20/Penknife-1.20.zip" length="8457181" type="application/octet-stream" sparkle:edSignature="0b1Nwk+H2ih7stejf2CBFpV8Fan9YIGCsN1Jo91nhmVs3FmUq8sHD7TTQ6RKTI26j8Dh3yHx0CEtvIwbFJncCg=="/>
         </item>
     </channel>
 </rss>
