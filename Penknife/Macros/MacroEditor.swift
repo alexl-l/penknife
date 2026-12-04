@@ -694,6 +694,8 @@ private struct StepList: View {
             if focused { spokenStep = cursor ?? macro.steps.first { selected.contains($0.id) }?.id ?? macro.steps.first?.id }
         }
         .onKeyPress(keys: [.upArrow, .downArrow], phases: [.down, .repeat]) { press in
+            // A step's field being edited keeps its own arrows (measured: they reached the list).
+            if NSApp.keyWindow?.firstResponder is NSText { return .ignored }
             let by = press.key == .downArrow ? 1 : -1
             if press.modifiers.contains(.command), press.modifiers.contains(.option) {
                 guard let id = cursor ?? macro.steps.first(where: { selected.contains($0.id) })?.id else { return .ignored }
@@ -706,7 +708,7 @@ private struct StepList: View {
             return arrow(by, adding: press.modifiers.contains(.shift)) ? .handled : .ignored
         }
         .onKeyPress(.escape) {
-            guard !selected.isEmpty else { return .ignored }
+            guard !selected.isEmpty, !(NSApp.keyWindow?.firstResponder is NSText) else { return .ignored }
             selected = []
             return .handled
         }
@@ -775,7 +777,9 @@ private struct StepList: View {
             if isDragged {
                 RoundedRectangle(cornerRadius: 6).fill(.background).shadow(color: .black.opacity(0.25), radius: 6, y: 2)
             } else if selected.contains(step.id) {
-                RoundedRectangle(cornerRadius: 6).fill(Color(nsColor: .unemphasizedSelectedContentBackgroundColor))
+                // Accent while the list has the keyboard, grey otherwise, as NSTableView (GN-32).
+                RoundedRectangle(cornerRadius: 6).fill(Color(nsColor: listFocused && editing == nil
+                    ? .selectedContentBackgroundColor : .unemphasizedSelectedContentBackgroundColor))
                     .overlay {
                         // Not by color alone (GN-32 (5)).
                         if contrast == .increased || differentiate {

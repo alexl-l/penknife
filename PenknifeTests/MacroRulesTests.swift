@@ -417,6 +417,8 @@ struct MacroRulesTests {
         #expect(PanelFocus.action(keyCode: 36, characters: "\r", flags: [], listFocused: true) == nil)
         #expect(PanelFocus.action(keyCode: 125, characters: "\u{F701}", flags: [], listFocused: true) == nil)
         #expect(PanelFocus.action(keyCode: 0, characters: "a", flags: .command, listFocused: true) == nil)
+        #expect(PanelFocus.action(keyCode: 14, characters: "´", flags: .option, listFocused: true) == .type("´"))
+        #expect(PanelFocus.action(keyCode: 48, characters: "\t", flags: .option, listFocused: false) == nil)
     }
 
     @Test("MAC-84 macros can be reordered, clamped to the list")

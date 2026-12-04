@@ -49,7 +49,8 @@ final class MacroPanelModel {
         selection = id
         chosen = true
         lastKeyMove = .now
-        announce(spokenSelection)
+        // While the list has the keyboard VoiceOver moves to the row itself: no second announcement.
+        if !listFocused { announce(spokenSelection) }
     }
     @ObservationIgnored var lastKeyMove = Date.distantPast
 
@@ -75,7 +76,8 @@ final class MacroPanelModel {
         selection = rows[Self.wrapped(index, step, count: rows.count)].id
         chosen = true
         lastKeyMove = .now
-        announce(spokenSelection)
+        // While the list has the keyboard VoiceOver moves to the row itself: no second announcement.
+        if !listFocused { announce(spokenSelection) }
     }
 
     static func wrapped(_ index: Int?, _ step: Int, count: Int) -> Int {
@@ -189,7 +191,8 @@ final class MacroPanel: NSPanel, NSWindowDelegate {
             } else {
                 focusSearchField()
             }
-            model.announce(model.listFocused ? model.spokenSelection : String(localized: "Search"))
+            // Into the list VoiceOver moves to the row itself; back, it hears where it is.
+            if !model.listFocused { model.announce(String(localized: "Search")) }
         case .type, .backspace:
             // The key itself goes on to the search field, caret at the end.
             model.listFocused = false
@@ -207,8 +210,9 @@ final class MacroPanel: NSPanel, NSWindowDelegate {
         case 126 where command && flags.contains(.option): model.moveSelected(-1)
         case 125: model.move(1)
         case 126: model.move(-1)
-        case 115: model.jump(toEnd: false)   // Home
-        case 119: model.jump(toEnd: true)    // End
+        // Home / End: the list's only while it has the keyboard; else the search field's caret.
+        case 115 where model.listFocused: model.jump(toEnd: false)
+        case 119 where model.listFocused: model.jump(toEnd: true)
         case 53: close()
         case 36, 76:
             guard let id = model.selection else { return true }
@@ -391,6 +395,9 @@ struct MacroListView: View {
 
     private func row(_ macro: Macro, number: Int) -> some View {
         let selected = model.selection == macro.id
+        // As a native list: accent fill while the list has the keyboard (Tab), grey while the
+        // search field has it (GN-32, ux-ui-designer 2026-12-04).
+        let emphasized = selected && model.listFocused
         let shortcut = KeyboardShortcuts.getShortcut(for: MacrosModule.shortcut(macro))?.description
         return HStack(spacing: 8) {
             Group {
@@ -399,7 +406,7 @@ struct MacroListView: View {
                 } else {
                     Image(systemName: "play.fill")
                         .font(.system(size: 10))
-                        .foregroundStyle(selected ? selectedText : .secondary)
+                        .foregroundStyle(emphasized ? selectedText : .secondary)
                 }
             }
             .frame(width: 16)
@@ -409,29 +416,29 @@ struct MacroListView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             Text(MacroPanelModel.detail(macro))
                 .font(.caption.monospacedDigit())
-                .foregroundStyle(selected ? selectedText : .secondary)
+                .foregroundStyle(emphasized ? selectedText : .secondary)
             if let shortcut {
                 Text(shortcut)
                     .font(.caption)
-                    .foregroundStyle(selected ? selectedText.opacity(0.8) : Color(nsColor: .tertiaryLabelColor))
+                    .foregroundStyle(emphasized ? selectedText.opacity(0.8) : Color(nsColor: .tertiaryLabelColor))
             }
             if number < 9 {
                 Text("⌘\(number + 1)")
                     .font(.caption.monospacedDigit())
-                    .foregroundStyle(selected ? selectedText : .secondary)
+                    .foregroundStyle(emphasized ? selectedText : .secondary)
                     .accessibilityHidden(true)
             }
         }
-        .foregroundStyle(selected ? selectedText : .primary)
+        .foregroundStyle(emphasized ? selectedText : .primary)
         .padding(.horizontal, 10)
         .frame(height: PanelLayout.rowHeight)
-        .background(selected ? Color(nsColor: .selectedContentBackgroundColor) : .clear, in: RoundedRectangle(cornerRadius: 6))
+        .background(selected ? Color(nsColor: emphasized ? .selectedContentBackgroundColor : .unemphasizedSelectedContentBackgroundColor) : .clear,
+                    in: RoundedRectangle(cornerRadius: 6))
         .overlay {
             if selected, contrast == .increased || differentiate {
                 RoundedRectangle(cornerRadius: 6).strokeBorder(Color(nsColor: .labelColor), lineWidth: 2)
             }
         }
-        .modifier(ListFocusRing(shown: selected && model.listFocused))
         .contentShape(Rectangle())
         .id(macro.id)
         .onHover { inside in

@@ -3,6 +3,21 @@
 Version = `MARKETING_VERSION` in the Xcode project. Build = number of git commits (set by
 `scripts/install.sh`). Each version gets a git tag `vX.Y`.
 
+## 1.25 — 2026-12-04
+
+Use the macro editor, Clipboard History and the macro list from the keyboard, with VoiceOver reading what is on screen.
+
+- **Shift-click picks one step.** In the macro editor, ⇧-click on a step now adds or removes just that step, like ⌘-click. It no longer selects every step in between, so you can pick B and D without C.
+- **Arrow keys in the step list.** ↑ and ↓ select the step above or below, ⇧↑ and ⇧↓ add to the selection, ⌥⌘↑ and ⌥⌘↓ move the step, and Esc clears the selection. An existing macro now opens with no field focused, so the arrows work right away.
+- **Tab order in the macro editor.** Tab goes from the name to Shortcut, to the step list, then to the steps' fields. ⇧Tab goes back. Before, Tab got stuck at the Shortcut field.
+- **Shortcut fields let Tab through.** In Settings › Shortcuts, on each module page and in the macro editor, Tab and ⇧Tab move to the next or previous field. VoiceOver now says which shortcut each field is for, for example "Mouse Jiggler".
+- **Keyboard in the panels.** In Clipboard History (⌃⌥V) and the macro list (⌃⌥M), Tab moves from the search field into the list, and the chosen row turns from grey to your accent color. ⇧Tab goes back. In the list, use ↑ and ↓, Home and End, Return, and ⌘⌫ to delete the chosen item. Typing returns to the search.
+- **VoiceOver in the panels.** VoiceOver follows the highlighted row and says its position, such as "2 of 5", and how many results there are.
+- **Safer ⌘⌫.** It only deletes a row you picked yourself, with the arrows or Tab. Right after opening a panel or typing a search, it no longer offers to delete the first row. It edits the search instead.
+- **Macro list search fixed.** Typing a search used to leave no row highlighted and showed old ⌘ numbers. Now the first match is highlighted and the numbers match.
+- **More VoiceOver labels.** Controls in the macro editor that had no label now have one, such as "Type as", "Steps or data" and "Milliseconds". The screenshot overlay tells VoiceOver what is selected and how to use it.
+- **Clearer selection.** With Increase Contrast or Differentiate Without Color on, selected macro steps get an outline, not just a color.
+
 ## 1.24 — 2026-12-04
 
 The macro step list no longer jumps while you select steps.

@@ -36,6 +36,8 @@ enum ClipboardKeyAction: Equatable {
     case editValue
     /// ⌥⌘↑ / ⌥⌘↓: move the selected pinned item (R-35).
     case movePin(Int)
+    /// Home / End: the first or last row, only while the list has the keyboard (GN-32).
+    case home, end
 }
 
 enum ClipboardKeys {
@@ -47,8 +49,8 @@ enum ClipboardKeys {
         case 126 where command && flags.contains(.option): return .movePin(-1)
         case 125: return .move(1)                                   // ↓
         case 126: return .move(-1)                                  // ↑
-        case 115: return .move(-100_000)                            // Home (GN-32)
-        case 119: return .move(100_000)                             // End
+        case 115: return .home                                      // Home (GN-32)
+        case 119: return .end                                       // End
         case 53: return .close                                      // Esc
         case 36, 76: return .choose(paste: !flags.contains(.option), invertFormatting: flags.contains(.shift))
         case 51 where command && flags.contains(.shift): return .clear   // ⌘⇧⌫
@@ -143,7 +145,8 @@ final class ClipboardPanelModel {
         selection = rows[next].id
         chosen = true
         lastKeyMove = .now
-        announce(Self.spoken(rows[next]))
+        // While the list has the keyboard VoiceOver moves to the row itself: no second announcement.
+        if !listFocused { announce(Self.spoken(rows[next])) }
     }
 
     /// The search field keeps the keyboard focus, so VoiceOver is told what changed.
@@ -306,7 +309,7 @@ final class ClipboardPanel: NSPanel, NSWindowDelegate, NSPopoverDelegate {
             } else {
                 focusSearchField()
             }
-            model.announce(model.listFocused ? model.spokenSelection : String(localized: "Search"))
+            if !model.listFocused { model.announce(String(localized: "Search")) }
         case .type, .backspace:
             // The key itself goes on to the search field, caret at the end.
             model.listFocused = false
@@ -321,6 +324,9 @@ final class ClipboardPanel: NSPanel, NSWindowDelegate, NSPopoverDelegate {
                                                 flags: event.modifierFlags) else { return false }
         switch action {
         case .move(let step): model.move(step)
+        case .home, .end:
+            guard model.listFocused else { return false }   // the search field's caret
+            model.move(action == .home ? -100_000 : 100_000)
         case .close: close()
         case .choose(let paste, let invert):
             if let id = model.selection { module?.use(id, paste: paste, invertFormatting: invert) }
@@ -699,6 +705,9 @@ struct ClipboardView: View {
 
     private func row(_ item: ClipItem, number: Int) -> some View {
         let selected = model.selection == item.id
+        // As a native list: accent fill while the list has the keyboard (Tab), grey while the
+        // search field has it (GN-32, ux-ui-designer 2026-12-04).
+        let emphasized = selected && model.listFocused
         return HStack(spacing: 8) {
             Group {
                 if item.pinned, let custom = item.icon {
@@ -721,27 +730,27 @@ struct ClipboardView: View {
             if item.pinned {
                 Image(systemName: "pin.fill")
                     .font(.system(size: 10))
-                    .foregroundStyle(selected ? selectedText : .secondary)
+                    .foregroundStyle(emphasized ? selectedText : .secondary)
                     .accessibilityHidden(true)
             }
             if number < 9 {
                 Text("⌘\(number + 1)")
                     .font(.caption.monospacedDigit())
-                    .foregroundStyle(selected ? selectedText : .secondary)
+                    .foregroundStyle(emphasized ? selectedText : .secondary)
                     .accessibilityHidden(true)
             }
         }
-        .foregroundStyle(selected ? selectedText : .primary)
+        .foregroundStyle(emphasized ? selectedText : .primary)
         .padding(.horizontal, 10)
         .frame(height: PanelLayout.rowHeight)
-        .background(selected ? Color(nsColor: .selectedContentBackgroundColor) : .clear, in: RoundedRectangle(cornerRadius: 6))
+        .background(selected ? Color(nsColor: emphasized ? .selectedContentBackgroundColor : .unemphasizedSelectedContentBackgroundColor) : .clear,
+                    in: RoundedRectangle(cornerRadius: 6))
         .overlay {
             // Selection not only by color (Increase Contrast / Differentiate Without Color).
             if selected, contrast == .increased || differentiate {
                 RoundedRectangle(cornerRadius: 6).strokeBorder(Color(nsColor: .labelColor), lineWidth: 2)
             }
         }
-        .modifier(ListFocusRing(shown: selected && model.listFocused))
         .contentShape(Rectangle())
         .onHover { inside in
             if inside, Date.now.timeIntervalSince(model.lastKeyMove) > 0.4 { model.selection = item.id }

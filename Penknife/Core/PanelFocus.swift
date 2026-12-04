@@ -16,33 +16,16 @@ enum PanelFocus {
 
     static func action(keyCode: Int, characters: String?, flags: NSEvent.ModifierFlags, listFocused: Bool) -> Action? {
         let flags = flags.intersection([.command, .option, .control, .shift])
-        guard flags.isSubset(of: [.shift]) else { return nil }
-        if keyCode == 48 { return .toggle }
+        if keyCode == 48 { return flags.isSubset(of: [.shift]) ? .toggle : nil }
         guard listFocused else { return nil }
-        if keyCode == 51 { return .backspace }
+        if keyCode == 51 { return flags.isEmpty ? .backspace : nil }
+        // ⌥ types characters too (é, ñ, …); ⌘ and ⌃ are commands.
+        guard flags.isSubset(of: [.shift, .option]) else { return nil }
         // Printable only: Return, Esc and the arrows (U+F700…) stay the list's.
         guard let characters, !characters.isEmpty,
               characters.unicodeScalars.allSatisfy({ !CharacterSet.controlCharacters.contains($0) && !(0xF700...0xF8FF).contains($0.value) })
         else { return nil }
         return .type(characters)
-    }
-}
-
-/// The keyboard focus ring around the highlighted row while the list has the keyboard, so it's
-/// clear Tab moved there (the search field's caret is gone then).
-struct ListFocusRing: ViewModifier {
-    let shown: Bool
-
-    func body(content: Content) -> some View {
-        content.overlay {
-            if shown {
-                RoundedRectangle(cornerRadius: 8)
-                    .strokeBorder(Color(nsColor: .keyboardFocusIndicatorColor), lineWidth: 3)
-                    .padding(-3)
-                    .accessibilityHidden(true)
-            }
-        }
-        .zIndex(shown ? 1 : 0)
     }
 }
 
