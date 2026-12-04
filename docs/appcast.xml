@@ -3,6 +3,27 @@
     <channel>
         <title>Penknife</title>
         <item>
+            <title>1.25</title>
+            <pubDate>Fri, 04 Dec 2026 13:04:11 -0500</pubDate>
+            <sparkle:version>423</sparkle:version>
+            <sparkle:shortVersionString>1.25</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+            <description><![CDATA[<ul>
+<li>**Shift-click picks one step.** In the macro editor, ⇧-click on a step now adds or removes just that step, like ⌘-click. It no longer selects every step in between, so you can pick B and D without C.</li>
+<li>**Arrow keys in the step list.** ↑ and ↓ select the step above or below, ⇧↑ and ⇧↓ add to the selection, ⌥⌘↑ and ⌥⌘↓ move the step, and Esc clears the selection. An existing macro now opens with no field focused, so the arrows work right away.</li>
+<li>**Tab order in the macro editor.** Tab goes from the name to Shortcut, to the step list, then to the steps' fields. ⇧Tab goes back. Before, Tab got stuck at the Shortcut field.</li>
+<li>**Shortcut fields let Tab through.** In Settings › Shortcuts, on each module page and in the macro editor, Tab and ⇧Tab move to the next or previous field. VoiceOver now says which shortcut each field is for, for example "Mouse Jiggler".</li>
+<li>**Keyboard in the panels.** In Clipboard History (⌃⌥V) and the macro list (⌃⌥M), Tab moves from the search field into the list, and the chosen row turns from grey to your accent color. ⇧Tab goes back. In the list, use ↑ and ↓, Home and End, Return, and ⌘⌫ to delete the chosen item. Typing returns to the search.</li>
+<li>**VoiceOver in the panels.** VoiceOver follows the highlighted row and says its position, such as "2 of 5", and how many results there are.</li>
+<li>**Safer ⌘⌫.** It only deletes a row you picked yourself, with the arrows or Tab. Right after opening a panel or typing a search, it no longer offers to delete the first row. It edits the search instead.</li>
+<li>**Macro list search fixed.** Typing a search used to leave no row highlighted and showed old ⌘ numbers. Now the first match is highlighted and the numbers match.</li>
+<li>**More VoiceOver labels.** Controls in the macro editor that had no label now have one, such as "Type as", "Steps or data" and "Milliseconds". The screenshot overlay tells VoiceOver what is selected and how to use it.</li>
+<li>**Clearer selection.** With Increase Contrast or Differentiate Without Color on, selected macro steps get an outline, not just a color.</li>
+</ul>
+]]></description>
+            <enclosure url="https://github.com/alexl-l/penknife/releases/download/v1.25/Penknife-1.25.zip" length="8721453" type="application/octet-stream" sparkle:edSignature="8JCwwa7McRCKHNCM7hJAiRz7bALtbAk2ZkIPCfzo3GxbogR0A/+RRbwtyJwU8t1APj/bV8UyfF5Y/bgaFx/FCA=="/>
+        </item>
+        <item>
             <title>1.24</title>
             <pubDate>Fri, 04 Dec 2026 00:36:20 -0500</pubDate>
             <sparkle:version>413</sparkle:version>
@@ -31,18 +52,6 @@
 </ul>
 ]]></description>
             <enclosure url="https://github.com/alexl-l/penknife/releases/download/v1.23/Penknife-1.23.zip" length="8598331" type="application/octet-stream" sparkle:edSignature="XfcU6Oibu+Q6y+UznatOscdJITpMgTa1ma0wIfxy2yiBRX08pOIjuYJgbYyTQIL2bdjty+Le00XMQjkqTI8PAA=="/>
-        </item>
-        <item>
-            <title>1.22</title>
-            <pubDate>Thu, 26 Nov 2026 16:53:58 -0500</pubDate>
-            <sparkle:version>407</sparkle:version>
-            <sparkle:shortVersionString>1.22</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
-            <description><![CDATA[<ul>
-<li>**End window shortcuts.** In the window that opens after a screen recording, ⌘S now saves the video (Return still does too) and ⇧⌘S saves the GIF. Hover a button to see its shortcut: "Save as Video (⌘S)", "Save as GIF (⇧⌘S)" and "Copy (⌘C)".</li>
-</ul>
-]]></description>
-            <enclosure url="https://github.com/alexl-l/penknife/releases/download/v1.22/Penknife-1.22.zip" length="8461817" type="application/octet-stream" sparkle:edSignature="HMwlQxO5971gCXGtmqoGPmY5b0YL1R1KROo7h7T69rmxmfomlMaOPTB6Sv8OldBhdWcJyzbq7AeBgBjZtWVoBw=="/>
         </item>
     </channel>
 </rss>
