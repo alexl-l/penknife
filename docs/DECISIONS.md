@@ -228,3 +228,11 @@ Fix: the package is copied into `Vendor/KeyboardShortcuts` (MIT, license kept) a
 2. `Recorder`: `.shortcutAccessibilityLabel(_:)`, because SwiftUI's `.accessibilityLabel` doesn't reach the NSSearchField, and VoiceOver only heard "Press Shortcut".
 
 Updating the library means copying the new version and re-applying both patches. Where Tab goes after a recorder is still up to the window; the macro editor overrides `selectKeyView(following:/preceding:)` to send Tab to the step list and ⇧Tab to the name, because the step list is SwiftUI's own focus stop and isn't in AppKit's key loop.
+
+## Text (R-44, 2026-12-14)
+- **Accessibility first, clipboard second**: `AXSelectedText` is read and written on the focused element (no clipboard touched, new text re-selected). Apps that report it settable but ignore the write are caught by reading the selection back 50 ms later. An empty selection is trusted only in real text roles (web views report "" with a selection).
+- **Clipboard fallback** reuses MacroRunner's `take`/`restore`; waits 0.6 s (not macros' 0.3 s) before restoring, so slow apps don't paste the user's old clipboard (security review). Clipboard History's 0.5 s check is suspended while Text borrows the clipboard, with one check first so a copy made just before is kept.
+- **Terminals blocked by bundle id** (TXT-15): QA found Terminal ran a pasted, lowercased `touch` (the paste goes to the command line, its line break runs it). There is no AX signal for "read-only output", so a list it is.
+- **⌃⌥ defaults clash with VoiceOver's modifier** when VO is on: kept for consistency with Penknife's other keys, noted in text.md limits.
+- **Grouped menu actions**: `ModuleAction.group` makes a submenu in the Penknife menu (MB-02); used only by Text.
+- Lesson: `Localizable.xcstrings` is not sorted by any simple key order; adding strings with a script must append, never re-sort (a re-sort made a 3 000-line diff).
