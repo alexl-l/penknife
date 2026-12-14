@@ -211,9 +211,20 @@ final class TextModule: Module {
         }
     }
 
-    private enum Failure { case noSelection, password }
+    private enum Failure { case noSelection, password, terminal }
+
+    /// TXT-15: in a terminal a selection is output, not something to edit, and a paste goes to
+    /// the command line, where a line break runs it (QA 2026-12-14: a changed `touch` ran).
+    static let terminals: Set<String> = [
+        "com.apple.Terminal", "com.googlecode.iterm2", "dev.warp.Warp-Stable", "dev.warp.Warp",
+        "net.kovidgoyal.kitty", "org.alacritty", "io.alacritty", "com.mitchellh.ghostty", "co.zeit.hyper",
+        "com.github.wez.wezterm", "org.tabby", "com.raphaelamorim.rio",
+    ]
 
     private func perform(_ change: TextChange) async {
+        if let app = NSWorkspace.shared.frontmostApplication?.bundleIdentifier, Self.terminals.contains(app) {
+            return notChanged(.terminal)
+        }
         let focused = Selection.focusedElement()
         if let focused {
             if Selection.isSecure(focused) { return notChanged(.password) }
@@ -304,6 +315,7 @@ final class TextModule: Module {
         let detail = switch failure {
         case .noSelection: String(localized: "No text is selected")
         case .password: String(localized: "A password field is active")
+        case .terminal: String(localized: "Doesn't work in terminals")
         }
         HUD.shared.show(String(localized: "Text not changed"), detail: detail, symbol: "textformat",
                         kind: .off, category: .text)

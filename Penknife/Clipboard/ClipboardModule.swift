@@ -105,7 +105,11 @@ final class ClipboardModule: Module {
     /// that happens on it goes into the history.
     private var suspended = 0
 
-    func suspendCapture() { suspended += 1 }
+    func suspendCapture() {
+        // A copy made just before (not yet seen by the 0.5 s timer) still goes in (QA 2026-12-14).
+        check()
+        suspended += 1
+    }
 
     func resumeCapture() {
         suspended = max(0, suspended - 1)

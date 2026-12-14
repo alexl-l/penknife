@@ -7036,6 +7036,26 @@
           }
         }
       }
+    },
+    "Doesn't work in terminals": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No funciona en terminales"
+          }
+        }
+      }
+    },
+    "Clean Up Spaces also joins the lines of text copied from a PDF.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Limpiar espacios también une las líneas del texto copiado de un PDF."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

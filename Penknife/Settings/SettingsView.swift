@@ -193,7 +193,7 @@ private extension ModuleID {
         case .screenshot: .purple
         case .clipboard: .teal
         case .macros: .blue
-        case .text: .indigo
+        case .text: .cyan
         case .music: .pink
         case .blockAppleMusic: .red
         case .cpuTemperature: .orange
@@ -244,7 +244,7 @@ private struct ModuleDetail: View {
             options
                 .disabled(!on)
             if let actions = manager.module(id)?.actions, !actions.isEmpty {
-                Section(actions.count == 1 ? "Shortcut" : "Shortcuts") {
+                Section {
                     ForEach(actions, id: \.shortcut) { action in
                         KeyboardShortcuts.Recorder(action.title, name: action.shortcut)
                             .shortcutAccessibilityLabel(action.title)
@@ -252,6 +252,14 @@ private struct ModuleDetail: View {
                     if id == .screenshot {
                         KeyboardShortcuts.Recorder(String(localized: "Draw While Recording"), name: .recordingDraw)
                             .shortcutAccessibilityLabel(String(localized: "Draw While Recording"))
+                    }
+                } header: {
+                    Text(actions.count == 1 ? "Shortcut" : "Shortcuts")
+                } footer: {
+                    if id == .text {
+                        // Designer 2026-12-14: the name says less than it does (TXT-05).
+                        Text("Clean Up Spaces also joins the lines of text copied from a PDF.")
+                            .foregroundStyle(.secondary)
                     }
                 }
                 .disabled(!on)
