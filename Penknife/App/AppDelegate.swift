@@ -46,6 +46,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let clipboard = ClipboardModule()
         let macros = MacrosModule()
         macros.clipboard = clipboard
+        let text = TextModule()
+        text.clipboard = clipboard
         jiggler.holdsOff = { [weak screenshot, weak clipboard] in
             screenshot?.session != nil || screenshot?.recording != nil || clipboard?.isPanelOpen == true
                 || MacroRunner.shared.isBusy
@@ -60,6 +62,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             screenshot,
             clipboard,
             macros,
+            text,
             music,
             BlockAppleMusicModule(music: music),
             cpu,

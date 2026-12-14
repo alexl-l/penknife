@@ -49,6 +49,16 @@ enum EventPoster {
         }
     }
 
+    /// Waits (at most 1 s) until ⌘⌥⌃⇧ are up, so posted keys don't mix with the shortcut's
+    /// modifiers still held.
+    static func waitForModifiersUp() async {
+        let held: CGEventFlags = [.maskCommand, .maskAlternate, .maskControl, .maskShift]
+        for _ in 0..<40 {
+            if CGEventSource.flagsState(.combinedSessionState).intersection(held).isEmpty { return }
+            try? await Task.sleep(for: .milliseconds(25))
+        }
+    }
+
     static var mouseLocation: CGPoint {
         CGEvent(source: nil)?.location ?? .zero
     }

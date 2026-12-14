@@ -281,7 +281,21 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         menu.removeAllItems()
         actions = manager.enabledActions
 
+        var groupMenu: NSMenu?
         for (index, action) in actions.enumerated() {
+            // Grouped actions (R-44) go in one submenu, opened where the first of them would be.
+            if let group = action.group {
+                if index == 0 || actions[index - 1].group?.title != group.title {
+                    let parent = NSMenuItem(title: group.title, action: nil, keyEquivalent: "")
+                    parent.image = NSImage(systemSymbolName: group.symbol, accessibilityDescription: nil)
+                    let submenu = NSMenu(title: group.title)
+                    parent.submenu = submenu
+                    menu.addItem(parent)
+                    groupMenu = submenu
+                }
+            } else {
+                groupMenu = nil
+            }
             let entry = NSMenuItem(title: action.title, action: #selector(runAction(_:)), keyEquivalent: "")
             entry.target = self
             entry.tag = index
@@ -291,7 +305,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
             }
             if let isAvailable = action.isAvailable { entry.isEnabled = isAvailable() }
             entry.setShortcut(for: action.shortcut)
-            menu.addItem(entry)
+            (groupMenu ?? menu).addItem(entry)
         }
         if !actions.isEmpty {
             menu.addItem(.separator())

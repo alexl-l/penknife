@@ -101,8 +101,20 @@ final class ClipboardModule: Module {
         timer = nil
     }
 
+    /// While another module borrows the clipboard (R-44 Text: its ⌘C, paste and restore), nothing
+    /// that happens on it goes into the history.
+    private var suspended = 0
+
+    func suspendCapture() { suspended += 1 }
+
+    func resumeCapture() {
+        suspended = max(0, suspended - 1)
+        if suspended == 0 { lastChange = pasteboard.changeCount }
+    }
+
     /// One look at the change count (CB-05); internal so tests can call it without the timer.
     func check() {
+        guard suspended == 0 else { return }
         let change = pasteboard.changeCount
         guard change != lastChange else { return }
         lastChange = change

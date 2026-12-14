@@ -2,7 +2,7 @@ import AppKit
 
 /// Which feature an alert belongs to; each type can be hidden in Settings (R-20).
 enum AlertCategory: String, CaseIterable, Identifiable {
-    case jiggler, keepAwake, microphone, screenshot, clipboard, macros, music, speedTest
+    case jiggler, keepAwake, microphone, screenshot, clipboard, macros, text, music, speedTest
 
     var id: String { rawValue }
     var key: String { "alerts.\(rawValue)" }
@@ -15,6 +15,7 @@ enum AlertCategory: String, CaseIterable, Identifiable {
         case .screenshot: String(localized: "Screenshot")
         case .clipboard: String(localized: "Clipboard")
         case .macros: String(localized: "Macros")
+        case .text: String(localized: "Text")
         case .music: String(localized: "Music")
         case .speedTest: String(localized: "Speed Test")
         }

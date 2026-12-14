@@ -35,3 +35,13 @@ extension KeyboardShortcuts.Name {
 extension KeyboardShortcuts.Name {
     static let speedTest = Self("speedTest")
 }
+
+/// Text (R-44): one shortcut per change, ⌃⌥ + a letter like Penknife's other defaults.
+extension KeyboardShortcuts.Name {
+    static let textUppercase = Self("textUppercase", default: .init(.u, modifiers: [.control, .option]))
+    static let textLowercase = Self("textLowercase", default: .init(.l, modifiers: [.control, .option]))
+    static let textCapitalize = Self("textCapitalize", default: .init(.t, modifiers: [.control, .option]))
+    static let textSentence = Self("textSentence", default: .init(.o, modifiers: [.control, .option]))
+    static let textSpaces = Self("textSpaces", default: .init(.e, modifiers: [.control, .option]))
+    static let textInvert = Self("textInvert", default: .init(.i, modifiers: [.control, .option]))
+}

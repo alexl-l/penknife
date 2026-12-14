@@ -193,6 +193,7 @@ private extension ModuleID {
         case .screenshot: .purple
         case .clipboard: .teal
         case .macros: .blue
+        case .text: .indigo
         case .music: .pink
         case .blockAppleMusic: .red
         case .cpuTemperature: .orange
@@ -311,7 +312,7 @@ private struct ModuleDetail: View {
             MeetingOptions()
         case .cpuTemperature:
             Section { MenuBarToggle(kind: .temperature) }
-        case .lockScreen, .dialogs, .keepAwake:
+        case .lockScreen, .dialogs, .keepAwake, .text:
             EmptyView()
         }
     }

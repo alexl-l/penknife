@@ -6926,6 +6926,116 @@
           }
         }
       }
+    },
+    "Capitalize Each Word": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cada Palabra En Mayúscula"
+          }
+        }
+      }
+    },
+    "Clean Up Spaces": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Limpiar espacios"
+          }
+        }
+      }
+    },
+    "Invert Case": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invertir mayúsculas"
+          }
+        }
+      }
+    },
+    "No changes: the text was already like that": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin cambios: el texto ya estaba así"
+          }
+        }
+      }
+    },
+    "No text is selected": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No hay texto seleccionado"
+          }
+        }
+      }
+    },
+    "Select text in any app and press a shortcut to change its capital letters or clean up its spaces. Nothing leaves your Mac.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selecciona texto en cualquier app y pulsa un atajo para cambiar sus mayúsculas o limpiar sus espacios. Nada sale de tu Mac."
+          }
+        }
+      }
+    },
+    "Sentence case": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tipo oración"
+          }
+        }
+      }
+    },
+    "Text changed: %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Texto cambiado: %@"
+          }
+        }
+      }
+    },
+    "Text not changed": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Texto sin cambiar"
+          }
+        }
+      }
+    },
+    "UPPERCASE": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MAYÚSCULAS"
+          }
+        }
+      }
+    },
+    "lowercase": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "minúsculas"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

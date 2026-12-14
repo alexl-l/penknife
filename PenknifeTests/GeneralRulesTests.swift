@@ -31,8 +31,8 @@ struct GeneralRulesTests {
         for id in ModuleID.allCases {
             #expect(ModuleManager.isOn(id, in: empty), "\(id)")
         }
-        #expect(ModuleID.allCases == [.jiggler, .keepAwake, .microphone, .lockScreen, .screenshot, .clipboard, .macros, .music,
-                                      .blockAppleMusic, .cpuTemperature, .weather, .speedTest, .touchBar, .dialogs])
+        #expect(ModuleID.allCases == [.jiggler, .keepAwake, .microphone, .lockScreen, .screenshot, .clipboard, .macros, .text,
+                                      .music, .blockAppleMusic, .cpuTemperature, .weather, .speedTest, .touchBar, .dialogs])
     }
 
     @Test("GN-05 GN-06 a manager starts what is on, saves each switch and ignores a switch to the same state")
@@ -134,9 +134,10 @@ struct GeneralRulesTests {
         #expect(other.origin.x == CGFloat(-960 - 100) && other.origin.y == CGFloat(1080 - 25 - 8 - 44))
     }
 
-    @Test("GN-18 eight alert types, each shown when nothing is saved")
+    @Test("GN-18 nine alert types, each shown when nothing is saved")
     func alertTypes() {
-        #expect(AlertCategory.allCases == [.jiggler, .keepAwake, .microphone, .screenshot, .clipboard, .macros, .music, .speedTest])
+        #expect(AlertCategory.allCases == [.jiggler, .keepAwake, .microphone, .screenshot, .clipboard, .macros, .text, .music,
+                                         .speedTest])
         let empty = JigglerRulesTests.MemoryDefaults()
         for category in AlertCategory.allCases {
             #expect(category.key == "alerts.\(category.rawValue)")
