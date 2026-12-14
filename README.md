@@ -65,6 +65,9 @@ Record or write a sequence of steps (keys, text, waits, files, values from a tab
 
 <img src="docs/screenshots/macros.gif" width="720" alt="Opening the Macros panel and running a macro that fills rows from its data table">
 
+### Change text case
+Select text in any app and press a shortcut: UPPERCASE (⌃⌥U), lowercase (⌃⌥L), Capitalize Each Word (⌃⌥T), Sentence case (⌃⌥O) or Invert Case (⌃⌥I), which fixes what you typed with Caps Lock on. Clean Up Spaces (⌃⌥E) also joins the lines broken in text copied from a PDF. The text changes in place when the app allows it; otherwise your clipboard comes back as it was. It does nothing in terminals.
+
 ### Pin a screenshot
 Press Pin (⌘P) in the editor and the capture floats above every window in a corner of the screen. Keep several, move them, resize them by dragging the edges, pinching or scrolling, and double-click one to edit its marks again.
 

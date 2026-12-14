@@ -65,6 +65,9 @@ Graba o escribe una secuencia de pasos (teclas, texto, esperas, archivos, valore
 
 <img src="docs/screenshots/macros.gif" width="720" alt="Abrir el panel de Macros y ejecutar una macro que rellena filas desde su tabla de datos">
 
+### Cambia mayúsculas y minúsculas
+Selecciona texto en cualquier app y pulsa un atajo: MAYÚSCULAS (⌃⌥U), minúsculas (⌃⌥L), Cada Palabra En Mayúscula (⌃⌥T), Tipo oración (⌃⌥O) o Invertir mayúsculas (⌃⌥I), que arregla lo escrito con Bloq Mayús activado. Limpiar espacios (⌃⌥E) también une las líneas cortadas del texto copiado de un PDF. El texto cambia en su sitio cuando la app lo permite; si no, tu portapapeles vuelve tal como estaba. No funciona en terminales.
+
 ### Fija una captura
 Pulsa Fijar (⌘P) en el editor y la captura flota sobre todas las ventanas, en una esquina de la pantalla. Puedes tener varias, moverlas, cambiar su tamaño arrastrando los bordes, con el gesto de pellizco o con el scroll, y hacer doble clic en una para editar sus marcas otra vez.
 

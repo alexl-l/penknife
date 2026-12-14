@@ -3,6 +3,16 @@
 Version = `MARKETING_VERSION` in the Xcode project. Build = number of git commits (set by
 `scripts/install.sh`). Each version gets a git tag `vX.Y`.
 
+## 1.26 — 2026-12-14
+
+Change the case of the text you select in any app, and clean up its spaces, with one shortcut.
+
+- **Text module.** Select text in any app and press a shortcut: UPPERCASE (⌃⌥U), lowercase (⌃⌥L), Capitalize Each Word (⌃⌥T), Sentence case (⌃⌥O), Clean Up Spaces (⌃⌥E) or Invert Case (⌃⌥I). The same actions are in the Penknife menu, under Text. Change the shortcuts in Settings.
+- **Fix Caps Lock mistakes.** Invert Case swaps upper and lower case, so a sentence typed with Caps Lock on becomes right again.
+- **Clean Up Spaces.** It removes extra spaces and also joins the broken lines of text copied from a PDF and rebuilds words split by a hyphen.
+- **Your clipboard stays yours.** When the app allows it, the text changes in place and the clipboard is not touched. When it doesn't, Penknife puts your clipboard back as it was, and Clipboard History saves nothing.
+- **Not in terminals, on purpose.** Pasting there could run commands, so the Text shortcuts do nothing in a terminal.
+
 ## 1.25 — 2026-12-04
 
 Use the macro editor, Clipboard History and the macro list from the keyboard, with VoiceOver reading what is on screen.
